@@ -6,13 +6,13 @@
 
 **A free, open-source, local-first Windows 11 gaming PC control centre built for ultra-low CPU, RAM, and disk overhead.**
 
-[![Release](https://img.shields.io/badge/release-v1.0.0--rc.1-3B82F6?style=for-the-badge&logo=github)](https://github.com/TASIN8787/T-Rex-GamePilot/releases/latest)
-[![Platform](https://img.shields.io/badge/Windows%2011-x64-0078D4?style=for-the-badge&logo=windows11)](https://github.com/TASIN8787/T-Rex-GamePilot/releases/latest)
+[![Release](https://img.shields.io/badge/release-v1.0.0--rc.1-3B82F6?style=for-the-badge&logo=github)](https://github.com/TASIN8787/T-Rex-GamePilot/releases)
+[![Platform](https://img.shields.io/badge/Windows%2011-x64-0078D4?style=for-the-badge&logo=windows11)](https://github.com/TASIN8787/T-Rex-GamePilot/releases)
 [![Stack](https://img.shields.io/badge/.NET%2010%20%7C%20WinUI%203-Native-512BD4?style=for-the-badge&logo=dotnet)](docs/ARCHITECTURE.md)
 [![Privacy](https://img.shields.io/badge/Telemetry-Zero%20%7C%20Local--First-10B981?style=for-the-badge)](docs/PRIVACY_POLICY.md)
 [![License](https://img.shields.io/badge/License-MIT-84CC16?style=for-the-badge)](LICENSE)
 
-[**Download Installer (`Setup.exe`)**](https://github.com/TASIN8787/T-Rex-GamePilot/releases/latest) · [**Screenshots**](#-screenshots) · [**How to Install**](#-how-to-install) · [**How to Use**](#-how-to-use-t-rex-gamepilot) · [**User Guide**](docs/USER_GUIDE.md) · [**Privacy Policy**](docs/PRIVACY_POLICY.md)
+[**Download Installer (`Setup.exe`)**](https://github.com/TASIN8787/T-Rex-GamePilot/releases) · [**Screenshots**](#-screenshots) · [**How to Install**](#-how-to-install) · [**How to Use**](#-how-to-use-t-rex-gamepilot) · [**User Guide**](docs/USER_GUIDE.md) · [**Privacy Policy**](docs/PRIVACY_POLICY.md)
 
 </div>
 
@@ -110,7 +110,7 @@ All screenshots below are real, unretouched captures (`1440×900`) from the pack
 ## How to Install
 
 ### Option 1: Standard Windows Installer (`Setup.exe`) — Recommended
-1. Go to [**Releases**](https://github.com/TASIN8787/T-Rex-GamePilot/releases/latest) and download **`TRexGamePilot-Setup-1.0.0-rc.1-x64.exe`**.
+1. Go to [**Releases**](https://github.com/TASIN8787/T-Rex-GamePilot/releases) and download **`TRexGamePilot-Setup-1.0.0-rc.1-x64.exe`**.
 2. *(Recommended)* Verify its SHA-256 checksum against **`SHA256SUMS.txt`** from the same release:
    ```powershell
    Get-FileHash .\TRexGamePilot-Setup-1.0.0-rc.1-x64.exe -Algorithm SHA256
@@ -125,7 +125,7 @@ All screenshots below are real, unretouched captures (`1440×900`) from the pack
 > Because this release candidate is currently **unsigned** (no commercial Authenticode / Microsoft Trusted Signing certificate is attached yet), Windows SmartScreen may show *"Windows protected your PC / Unknown publisher"* on first run. Verify the SHA-256 hash against `SHA256SUMS.txt`, then click **More info -> Run anyway**.
 
 ### Option 2: Portable ZIP Archive (No Installer Needed)
-1. Download **`TRexGamePilot-1.0.0-rc.1-win-x64.zip`** from [**Releases**](https://github.com/TASIN8787/T-Rex-GamePilot/releases/latest) and extract it to any local folder.
+1. Download **`TRexGamePilot-1.0.0-rc.1-win-x64.zip`** from [**Releases**](https://github.com/TASIN8787/T-Rex-GamePilot/releases) and extract it to any local folder.
 2. Run `.\app\TRex.GamePilot.App.exe` directly — or run `Install-TRexGamePilot.ps1` for a script-based per-user install with transactional upgrade rollback.
 3. Optional isolated profile flag for testing without touching `%LOCALAPPDATA%\TRexGamePilot`:
    ```powershell
