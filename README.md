@@ -6,7 +6,7 @@
 
 **A free, open-source, local-first Windows 11 gaming PC control centre built for ultra-low CPU, RAM, and disk overhead.**
 
-[![Release](https://img.shields.io/badge/release-v1.0.0--rc.1-3B82F6?style=for-the-badge&logo=github)](https://github.com/TASIN8787/T-Rex-GamePilot/releases)
+[![Release](https://img.shields.io/badge/release-v1.0.0--rc.2-3B82F6?style=for-the-badge&logo=github)](https://github.com/TASIN8787/T-Rex-GamePilot/releases)
 [![Platform](https://img.shields.io/badge/Windows%2011-x64-0078D4?style=for-the-badge&logo=windows11)](https://github.com/TASIN8787/T-Rex-GamePilot/releases)
 [![Stack](https://img.shields.io/badge/.NET%2010%20%7C%20WinUI%203-Native-512BD4?style=for-the-badge&logo=dotnet)](docs/ARCHITECTURE.md)
 [![Privacy](https://img.shields.io/badge/Telemetry-Zero%20%7C%20Local--First-10B981?style=for-the-badge)](docs/PRIVACY_POLICY.md)
@@ -48,7 +48,7 @@ Most PC gaming control centres ship hundreds of megabytes of background web view
 
 ## Screenshots
 
-All screenshots below are real, unretouched captures (`1440×900`) from the packaged Release `v1.0.0-rc.1` Windows 11 application:
+All screenshots below are real, unretouched captures (`1440×900`) from the packaged Release `v1.0.0-rc.2` Windows 11 application:
 
 <table>
   <tr>
@@ -110,22 +110,22 @@ All screenshots below are real, unretouched captures (`1440×900`) from the pack
 ## How to Install
 
 ### Option 1: Standard Windows Installer (`Setup.exe`) — Recommended
-1. Go to [**Releases**](https://github.com/TASIN8787/T-Rex-GamePilot/releases) and download **`TRexGamePilot-Setup-1.0.0-rc.1-x64.exe`**.
+1. Go to [**Releases**](https://github.com/TASIN8787/T-Rex-GamePilot/releases) and download **`TRexGamePilot-Setup-1.0.0-rc.2-x64.exe`**.
 2. *(Recommended)* Verify its SHA-256 checksum against **`SHA256SUMS.txt`** from the same release:
    ```powershell
-   Get-FileHash .\TRexGamePilot-Setup-1.0.0-rc.1-x64.exe -Algorithm SHA256
+   Get-FileHash .\TRexGamePilot-Setup-1.0.0-rc.2-x64.exe -Algorithm SHA256
    ```
-3. Double-click **`TRexGamePilot-Setup-1.0.0-rc.1-x64.exe`** and follow the standard Windows Setup Wizard:
+3. Double-click **`TRexGamePilot-Setup-1.0.0-rc.2-x64.exe`** and follow the standard Windows Setup Wizard:
    - Installs cleanly into `%LOCALAPPDATA%\Programs\TRexGamePilot` as a **standard user** (no Administrator UAC prompt required).
    - Includes self-contained `.NET 10` and `Windows App SDK 2.7.2` (no separate runtime downloads needed).
    - Creates a Start Menu entry, optional Desktop shortcut, and a standard entry in **Windows Settings -> Apps -> Installed apps**.
 4. Click **Finish** with **Launch T-Rex GamePilot** checked!
 
-> **Note on Windows SmartScreen (`v1.0.0-rc.1` Unsigned Release Candidate):**
+> **Note on Windows SmartScreen (`v1.0.0-rc.2` Unsigned Release Candidate):**
 > Because this release candidate is currently **unsigned** (no commercial Authenticode / Microsoft Trusted Signing certificate is attached yet), Windows SmartScreen may show *"Windows protected your PC / Unknown publisher"* on first run. Verify the SHA-256 hash against `SHA256SUMS.txt`, then click **More info -> Run anyway**.
 
 ### Option 2: Portable ZIP Archive (No Installer Needed)
-1. Download **`TRexGamePilot-1.0.0-rc.1-win-x64.zip`** from [**Releases**](https://github.com/TASIN8787/T-Rex-GamePilot/releases) and extract it to any local folder.
+1. Download **`TRexGamePilot-1.0.0-rc.2-win-x64.zip`** from [**Releases**](https://github.com/TASIN8787/T-Rex-GamePilot/releases) and extract it to any local folder.
 2. Run `.\app\TRex.GamePilot.App.exe` directly — or run `Install-TRexGamePilot.ps1` for a script-based per-user install with transactional upgrade rollback.
 3. Optional isolated profile flag for testing without touching `%LOCALAPPDATA%\TRexGamePilot`:
    ```powershell
@@ -162,11 +162,11 @@ Measured on **Dell Latitude 5420** (Intel Core i7-1185G7, Intel Iris Xe, 32 GB R
 | **10-Minute Idle SQLite Growth** | **`0 bytes`** (`118,784 -> 118,784 B`) | Zero idle database writes |
 | **10-Minute Tray Private Bytes** | **`105.00 MB` avg** (`98.26 -> 106.56 MB`) | ~5 MB above aspirational `< 100 MB` goal (WinUI 3 + `MicaAlt` + LHM + live ring buffer; `0` handle/thread leaks) |
 | **2-Hour Simulated Session DB** | **`388.0 KB`** (`450 / 450` bounded buffer) | Batched SQLite snapshots (`~194 KB/hour`) |
-| **Automated Test & Security Gates** | **`113 / 113` tests PASS** | `0` warnings, `0` vulnerable NuGet packages, `0` secrets |
+| **Automated Test & Security Gates** | **`120 / 120` tests PASS** | `0` warnings, `0` vulnerable NuGet packages, `0` secrets |
 
 ---
 
-## Honest Limitations (`v1.0.0-rc.1`)
+## Honest Limitations (`v1.0.0-rc.2`)
 
 - **Unsigned Release Candidate:** Binaries are currently unsigned (`NotSigned`); Windows SmartScreen will prompt on first run outside local build machines until code signing is provisioned.
 - **Physical Hardware Verification:** Tested physically on Intel Core i7-1185G7 + Intel Iris Xe (`Windows 11 Pro 26300`). Physical NVIDIA GeForce, AMD Radeon/Ryzen, physical multi-GPU laptops, desktop SuperIO fan controllers, older Windows 11 builds (`22H2`–`24H2`), high-DPI scaling (`125%–200%`), Windows High Contrast themes, and live external OpenRGB/FanControl/HWiNFO64/PresentMon installs remain **Untested** (see [COMPATIBILITY.md](docs/COMPATIBILITY.md)).
@@ -180,7 +180,7 @@ Measured on **Dell Latitude 5420** (Intel Core i7-1185G7, Intel Iris Xe, 32 GB R
 Prerequisites: Windows 11 x64, `.NET 10 SDK` (`10.0.405` pinned in `global.json`), and optionally **Inno Setup 6** to compile `Setup.exe`.
 
 ```powershell
-# Restore, verify formatting, build Debug & Release x64, and run all 113 tests
+# Restore, verify formatting, build Debug & Release x64, and run all 120 tests
 dotnet restore T-Rex.GamePilot.sln -r win-x64
 dotnet format T-Rex.GamePilot.sln --verify-no-changes --no-restore
 dotnet build T-Rex.GamePilot.sln -c Debug -p:Platform=x64 --no-restore -warnaserror

@@ -13,7 +13,7 @@ public sealed class Phase14ReleaseReadinessTests
         var provider = new AssemblyAppInfoProvider(typeof(AssemblyAppInfoProvider).Assembly);
 
         Assert.Equal("T-Rex GamePilot", provider.ProductName);
-        Assert.Equal("v1.0.0-rc.1", provider.VersionDisplay);
+        Assert.Equal("v1.0.0-rc.2", provider.VersionDisplay);
         Assert.Equal("Release Candidate", provider.BuildChannel);
     }
 

@@ -507,15 +507,25 @@ public sealed partial class HardwarePage : UserControl, IActivatablePage
 
         var coresTile = _snapshot.CpuKpis.FirstOrDefault(k => k.Id == "cpu-cores");
         var threadsTile = _snapshot.CpuKpis.FirstOrDefault(k => k.Id == "cpu-threads");
-        var specParts = new List<string>(2);
+        var specParts = new List<string>(3);
         if (coresTile is not null && coresTile.PrimaryValue != "—")
         {
-            specParts.Add($"{coresTile.PrimaryValue} monitored cores");
+            var unitWord = string.Equals(coresTile.Unit, "cores", StringComparison.OrdinalIgnoreCase)
+                ? "physical cores"
+                : "monitored cores";
+            specParts.Add($"{coresTile.PrimaryValue} {unitWord}");
         }
 
         if (threadsTile is not null && threadsTile.PrimaryValue != "—")
         {
             specParts.Add($"{threadsTile.PrimaryValue} logical threads");
+        }
+
+        if (coresTile is not null &&
+            !string.IsNullOrWhiteSpace(coresTile.FooterLine) &&
+            !coresTile.FooterLine.StartsWith("Source:", StringComparison.OrdinalIgnoreCase))
+        {
+            specParts.Add(coresTile.FooterLine);
         }
 
         CpuSpecStripText.Text = string.Join("  •  ", specParts);

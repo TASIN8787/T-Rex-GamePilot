@@ -176,7 +176,7 @@ public sealed class DiagnosticsService : IDiagnosticsService
                 if (_pollingService is not null)
                 {
                     hwSnapshot = _pollingService.LatestSnapshot;
-                    if (monitoringEnabled && hwSnapshot.Readings.Count == 0 && scanType == DiagnosticScanType.Full)
+                    if (monitoringEnabled && (hwSnapshot.Readings.Count == 0 || scanType == DiagnosticScanType.Full))
                     {
                         hwSnapshot = await _pollingService.PollOnceAsync(cancellationToken).ConfigureAwait(false);
                     }
@@ -190,6 +190,7 @@ public sealed class DiagnosticsService : IDiagnosticsService
 
                 if (_storageVolumeProvider is not null)
                 {
+                    _storageVolumeProvider.InvalidateCache();
                     storageVolumes = _storageVolumeProvider.GetFixedVolumes();
                     collectedSources.Add($"OS DriveInfo ({storageVolumes.Count} fixed volume(s))");
                 }

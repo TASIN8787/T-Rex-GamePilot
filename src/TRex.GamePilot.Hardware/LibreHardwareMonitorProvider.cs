@@ -364,6 +364,30 @@ public sealed class LibreHardwareMonitorProvider : IHardwareTelemetryProvider, I
                 rawValue = rawValue.Value / 1_000_000.0;
             }
 
+            // On standard-user Windows sessions where Intel/AMD RAPL MSRs cannot be read,
+            // LibreHardwareMonitor can report 0.0 W for CPU power sensors. A running CPU cannot draw 0.0 W;
+            // report honestly as Unavailable rather than displaying a misleading 0.0 W reading.
+            if (category == HardwareCategory.Processor &&
+                mappedType == HardwareSensorType.Power &&
+                rawValue.HasValue &&
+                rawValue.Value <= 0.0)
+            {
+                destination.Add(new HardwareSensorReading(
+                    SensorId: $"lhm:{sensor.Identifier}",
+                    DeviceId: deviceId,
+                    DeviceName: hardware.Name,
+                    Category: category,
+                    Name: sensor.Name,
+                    SensorType: mappedType,
+                    Value: null,
+                    Unit: "W",
+                    TimestampUtc: capturedUtc,
+                    ProviderName: ProviderDisplayName,
+                    Quality: SensorQuality.Unavailable,
+                    DiagnosticNote: "CPU RAPL power MSRs require HWiNFO64 Shared Memory or elevated access (0.0 W suppressed)."));
+                continue;
+            }
+
             destination.Add(SensorReadingNormalizer.Normalize(
                 sensorId: $"lhm:{sensor.Identifier}",
                 deviceId: deviceId,

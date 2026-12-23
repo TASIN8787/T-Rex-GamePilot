@@ -8,11 +8,20 @@ namespace TRex.GamePilot.Hardware;
 /// </summary>
 public sealed class WindowsDriveInfoStorageProvider : IStorageVolumeProvider
 {
-    private static readonly TimeSpan CacheDuration = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan CacheDuration = TimeSpan.FromSeconds(5);
 
     private readonly object _sync = new();
     private DateTimeOffset _lastReadUtc = DateTimeOffset.MinValue;
     private List<StorageVolumeInfo> _cached = [];
+
+    public void InvalidateCache()
+    {
+        lock (_sync)
+        {
+            _lastReadUtc = DateTimeOffset.MinValue;
+            _cached = [];
+        }
+    }
 
     public IReadOnlyList<StorageVolumeInfo> GetFixedVolumes()
     {

@@ -6,9 +6,10 @@ namespace TRex.GamePilot.Hardware;
 
 /// <summary>
 /// Coordinated read-only hardware telemetry provider combining:
-/// 1) LibreHardwareMonitorProvider (CPU/GPU/RAM/Storage/Motherboard, with LHM network disabled to drop ~125 pseudo-sensors),
-/// 2) WindowsNetworkTelemetryProvider (zero-WMI physical NIC download/upload/utilization), and
-/// 3) Optional passive HwInfoSharedMemoryReader (automatically merges live HWiNFO64 Global\HWiNFO_SENS_SM2 readings
+/// 1) LibreHardwareMonitorProvider (CPU/GPU/RAM/Storage/Motherboard, with LHM network disabled),
+/// 2) WindowsNetworkTelemetryProvider (zero-WMI physical NIC download/upload/utilization),
+/// 3) WindowsPdhTelemetryProvider (zero-WMI live CPU effective clock, per-drive Read/Write MB/s &amp; Active %, and optional ACPI thermal zones), and
+/// 4) Optional passive HwInfoSharedMemoryReader (automatically merges live HWiNFO64 Global\HWiNFO_SENS_SM2 readings
 ///    to unlock full CPU/GPU/Fan/SMART sensors in standard-user mode whenever the user runs HWiNFO64).
 /// </summary>
 public sealed class CompositeHardwareTelemetryProvider : IHardwareTelemetryProvider, IDisposable
@@ -17,6 +18,9 @@ public sealed class CompositeHardwareTelemetryProvider : IHardwareTelemetryProvi
     private readonly WindowsNetworkTelemetryProvider _networkProvider;
     private readonly HwInfoSharedMemoryReader _hwInfoReader;
     private readonly ISystemClock _clock;
+    private readonly WindowsPdhTelemetryProvider? _pdhProvider;
+    private readonly IStorageVolumeProvider? _storageVolumeProvider;
+    private readonly ISystemHardwareInfoProvider? _systemInfoProvider;
     private readonly Func<DateTimeOffset, HwInfoSharedMemorySnapshot>? _customHwInfoProbe;
 
     private bool _hwInfoActive;
@@ -25,8 +29,19 @@ public sealed class CompositeHardwareTelemetryProvider : IHardwareTelemetryProvi
         LibreHardwareMonitorProvider primary,
         WindowsNetworkTelemetryProvider networkProvider,
         HwInfoSharedMemoryReader hwInfoReader,
-        ISystemClock clock)
-        : this((IHardwareTelemetryProvider)primary, networkProvider, hwInfoReader, clock, customHwInfoProbe: null)
+        ISystemClock clock,
+        WindowsPdhTelemetryProvider? pdhProvider = null,
+        IStorageVolumeProvider? storageVolumeProvider = null,
+        ISystemHardwareInfoProvider? systemInfoProvider = null)
+        : this(
+            (IHardwareTelemetryProvider)primary,
+            networkProvider,
+            hwInfoReader,
+            clock,
+            customHwInfoProbe: null,
+            pdhProvider: pdhProvider,
+            storageVolumeProvider: storageVolumeProvider,
+            systemInfoProvider: systemInfoProvider)
     {
     }
 
@@ -35,13 +50,19 @@ public sealed class CompositeHardwareTelemetryProvider : IHardwareTelemetryProvi
         WindowsNetworkTelemetryProvider networkProvider,
         HwInfoSharedMemoryReader hwInfoReader,
         ISystemClock clock,
-        Func<DateTimeOffset, HwInfoSharedMemorySnapshot>? customHwInfoProbe = null)
+        Func<DateTimeOffset, HwInfoSharedMemorySnapshot>? customHwInfoProbe = null,
+        WindowsPdhTelemetryProvider? pdhProvider = null,
+        IStorageVolumeProvider? storageVolumeProvider = null,
+        ISystemHardwareInfoProvider? systemInfoProvider = null)
     {
         _primary = primary ?? throw new ArgumentNullException(nameof(primary));
         _networkProvider = networkProvider ?? throw new ArgumentNullException(nameof(networkProvider));
         _hwInfoReader = hwInfoReader ?? throw new ArgumentNullException(nameof(hwInfoReader));
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _customHwInfoProbe = customHwInfoProbe;
+        _pdhProvider = pdhProvider;
+        _storageVolumeProvider = storageVolumeProvider;
+        _systemInfoProvider = systemInfoProvider;
     }
 
     public bool IsHwInfoSupplementActive => _hwInfoActive;
@@ -70,11 +91,17 @@ public sealed class CompositeHardwareTelemetryProvider : IHardwareTelemetryProvi
         }
 
         var now = _clock.UtcNow;
-        var merged = new List<HardwareDeviceInfo>(primaryResult.Value.Count + 8);
+        var merged = new List<HardwareDeviceInfo>(primaryResult.Value.Count + 12);
         merged.AddRange(primaryResult.Value);
 
         var (netDevices, _) = _networkProvider.Collect(now);
         merged.AddRange(netDevices);
+
+        if (_pdhProvider is not null)
+        {
+            var (pdhDevices, _) = _pdhProvider.Collect(now);
+            MergeStorageDevices(merged, pdhDevices);
+        }
 
         var hwInfo = ReadHwInfo(now);
         _hwInfoActive = hwInfo.IsMapped && hwInfo.Readings.Count > 0;
@@ -91,7 +118,7 @@ public sealed class CompositeHardwareTelemetryProvider : IHardwareTelemetryProvi
         var now = _clock.UtcNow;
         var primaryResult = await _primary.ReadSensorsAsync(cancellationToken).ConfigureAwait(false);
         var merged = new List<HardwareSensorReading>(
-            (primaryResult.IsSuccess && primaryResult.Value is not null ? primaryResult.Value.Count : 0) + 16);
+            (primaryResult.IsSuccess && primaryResult.Value is not null ? primaryResult.Value.Count : 0) + 24);
 
         if (primaryResult.IsSuccess && primaryResult.Value is not null)
         {
@@ -108,6 +135,12 @@ public sealed class CompositeHardwareTelemetryProvider : IHardwareTelemetryProvi
             MergeHwInfoReadings(merged, hwInfo.Readings);
         }
 
+        if (_pdhProvider is not null)
+        {
+            var (_, pdhReadings) = _pdhProvider.Collect(now);
+            MergePdhReadings(merged, pdhReadings);
+        }
+
         if (primaryResult.IsFailure && merged.Count == 0)
         {
             return primaryResult;
@@ -118,6 +151,9 @@ public sealed class CompositeHardwareTelemetryProvider : IHardwareTelemetryProvi
 
     public async Task<OperationResult<IReadOnlyList<HardwareDeviceInfo>>> RefreshHardwareAsync(CancellationToken cancellationToken = default)
     {
+        _storageVolumeProvider?.InvalidateCache();
+        _systemInfoProvider?.InvalidateCache();
+
         var primaryResult = await _primary.RefreshHardwareAsync(cancellationToken).ConfigureAwait(false);
         if (primaryResult.IsFailure || primaryResult.Value is null)
         {
@@ -125,11 +161,17 @@ public sealed class CompositeHardwareTelemetryProvider : IHardwareTelemetryProvi
         }
 
         var now = _clock.UtcNow;
-        var merged = new List<HardwareDeviceInfo>(primaryResult.Value.Count + 8);
+        var merged = new List<HardwareDeviceInfo>(primaryResult.Value.Count + 12);
         merged.AddRange(primaryResult.Value);
 
         var (netDevices, _) = _networkProvider.Collect(now);
         merged.AddRange(netDevices);
+
+        if (_pdhProvider is not null)
+        {
+            var (pdhDevices, _) = _pdhProvider.Collect(now);
+            MergeStorageDevices(merged, pdhDevices);
+        }
 
         var hwInfo = ReadHwInfo(now);
         _hwInfoActive = hwInfo.IsMapped && hwInfo.Readings.Count > 0;
@@ -141,10 +183,15 @@ public sealed class CompositeHardwareTelemetryProvider : IHardwareTelemetryProvi
         return OperationResult.Success<IReadOnlyList<HardwareDeviceInfo>>(merged);
     }
 
-    public ValueTask DisposeAsync() => _primary.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        _pdhProvider?.Dispose();
+        await _primary.DisposeAsync().ConfigureAwait(false);
+    }
 
     public void Dispose()
     {
+        _pdhProvider?.Dispose();
         _primary.DisposeAsync().AsTask().GetAwaiter().GetResult();
     }
 
@@ -152,6 +199,77 @@ public sealed class CompositeHardwareTelemetryProvider : IHardwareTelemetryProvi
         _customHwInfoProbe is not null
             ? _customHwInfoProbe(capturedUtc)
             : _hwInfoReader.TryReadSnapshot(capturedUtc);
+
+    private static void MergeStorageDevices(
+        List<HardwareDeviceInfo> destination,
+        IReadOnlyList<HardwareDeviceInfo> pdhDevices)
+    {
+        var existingIds = destination.Select(d => d.DeviceId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < pdhDevices.Count; i++)
+        {
+            if (existingIds.Add(pdhDevices[i].DeviceId))
+            {
+                destination.Add(pdhDevices[i]);
+            }
+        }
+    }
+
+    private static void MergePdhReadings(
+        List<HardwareSensorReading> destination,
+        IReadOnlyList<HardwareSensorReading> pdhReadings)
+    {
+        if (pdhReadings.Count == 0)
+        {
+            return;
+        }
+
+        var hasValidCpuClock = destination.Any(r =>
+            r.Category == HardwareCategory.Processor &&
+            r.SensorType == HardwareSensorType.Clock &&
+            r.Quality == SensorQuality.Valid &&
+            r.Value is > 0);
+
+        var hasValidCpuTemp = destination.Any(r =>
+            r.Category == HardwareCategory.Processor &&
+            r.SensorType == HardwareSensorType.Temperature &&
+            r.Quality == SensorQuality.Valid &&
+            r.Value.HasValue);
+
+        for (var i = 0; i < pdhReadings.Count; i++)
+        {
+            var r = pdhReadings[i];
+            if (r.Quality != SensorQuality.Valid || !r.Value.HasValue)
+            {
+                continue;
+            }
+
+            if (r.Category == HardwareCategory.Processor && r.SensorType == HardwareSensorType.Clock)
+            {
+                if (!hasValidCpuClock)
+                {
+                    destination.Add(r);
+                }
+
+                continue;
+            }
+
+            if (r.Category == HardwareCategory.Processor && r.SensorType == HardwareSensorType.Temperature)
+            {
+                if (!hasValidCpuTemp)
+                {
+                    destination.Add(r);
+                }
+
+                continue;
+            }
+
+            // Always include live Windows PDH per-drive Storage Read/Write/Active readings.
+            if (r.Category == HardwareCategory.Storage)
+            {
+                destination.Add(r);
+            }
+        }
+    }
 
     /// <summary>
     /// Appends valid HWiNFO readings for sensor categories/types that are missing or unavailable

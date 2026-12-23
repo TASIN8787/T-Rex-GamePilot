@@ -18,10 +18,14 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
     private const string NoSupportedDataMessage = "No supported sensor data found";
 
     private readonly IStorageVolumeProvider _storageVolumeProvider;
+    private readonly ISystemHardwareInfoProvider? _systemInfoProvider;
 
-    public HardwareProjectionService(IStorageVolumeProvider storageVolumeProvider)
+    public HardwareProjectionService(
+        IStorageVolumeProvider storageVolumeProvider,
+        ISystemHardwareInfoProvider? systemInfoProvider = null)
     {
         _storageVolumeProvider = storageVolumeProvider ?? throw new ArgumentNullException(nameof(storageVolumeProvider));
+        _systemInfoProvider = systemInfoProvider;
     }
 
     public OverviewSnapshot ProjectOverview(
@@ -36,6 +40,7 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
 
         var header = BuildHeader(snapshot, activePreset, pollingInterval, isPollingRunning);
         var volumes = _storageVolumeProvider.GetFixedVolumes();
+        var specs = _systemInfoProvider?.GetSystemSpecs();
 
         var cpuDevice = FindPrimaryDevice(snapshot.Devices, HardwareCategory.Processor);
         var gpuDevice = FindPrimaryGpuDevice(snapshot.Devices);
@@ -66,10 +71,10 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
         var gpuTempHistory = ExtractNumericHistory(gpuTemp, historyLookup);
         var ramHistory = ExtractNumericHistory(ramUsedReading, historyLookup);
 
-        var cpuTile = BuildCpuOverviewTile(cpuDevice, cpuLoad, cpuTemp, cpuClock, cpuPower, snapshot.IsStale, isPollingRunning, cpuLoadHistory);
+        var cpuTile = BuildCpuOverviewTile(cpuDevice, specs?.Cpu, cpuLoad, cpuTemp, cpuClock, cpuPower, snapshot.IsStale, isPollingRunning, cpuLoadHistory);
         var gpuTile = BuildGpuOverviewTile(gpuDevice, gpuLoad, gpuTemp, gpuClock, gpuVramSummary, snapshot.IsStale, isPollingRunning, gpuLoadHistory);
-        var ramTile = BuildMemoryOverviewTile(memDevice, ramUsedGb, ramTotalGb, ramLoadPct, ramUsedReading, snapshot.IsStale, isPollingRunning, ramHistory);
-        var storageTile = BuildStorageOverviewTile(snapshot.Devices, storageReadings, volumes, snapshot.IsStale);
+        var ramTile = BuildMemoryOverviewTile(memDevice, specs?.Memory, ramUsedGb, ramTotalGb, ramLoadPct, ramUsedReading, snapshot.IsStale, isPollingRunning, ramHistory);
+        var storageTile = BuildStorageOverviewTile(snapshot.Devices, specs?.Disks, storageReadings, volumes, snapshot.IsStale);
 
         var windowSeconds = Math.Max(30, (int)Math.Round(pollingInterval.TotalSeconds * 60));
         var utilChart = new ChartSeriesSnapshot(
@@ -125,6 +130,7 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
         var header = BuildHeader(snapshot, activePreset, pollingInterval, isPollingRunning);
         var refreshStamp = FormatLocalTime(snapshot.CapturedUtc, snapshot.Readings.Count > 0 || snapshot.Devices.Count > 0);
         var volumes = _storageVolumeProvider.GetFixedVolumes();
+        var specs = _systemInfoProvider?.GetSystemSpecs();
 
         var cpuDevice = FindPrimaryDevice(snapshot.Devices, HardwareCategory.Processor);
         var gpuDevice = FindPrimaryGpuDevice(snapshot.Devices);
@@ -143,10 +149,10 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
         var netReadings = FilterPhysicalNetworkReadings(snapshot.Readings, networkDevices);
 
         var inventoryCards = BuildInventoryCards(
-            cpuDevice, cpuReadings,
+            cpuDevice, specs?.Cpu, cpuReadings,
             gpuDevice, gpuReadings,
-            memDevice, physicalMemReadings,
-            storageDevices, storageReadings, volumes,
+            memDevice, specs?.Memory, physicalMemReadings,
+            storageDevices, specs?.Disks, storageReadings, volumes,
             mbDevice, mbReadings,
             fanReadings,
             networkDevices, netReadings,
@@ -164,30 +170,38 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
         var cpuClockHistory = ExtractNumericHistory(cpuClock, historyLookup);
         var cpuPowerHistory = ExtractNumericHistory(cpuPower, historyLookup);
 
+        var physicalCores = specs?.Cpu is { PhysicalCores: > 0 } ? specs.Cpu.PhysicalCores : (int?)null;
+        var logicalThreads = specs?.Cpu is { LogicalProcessors: > 0 } ? specs.Cpu.LogicalProcessors : Environment.ProcessorCount;
+        var cpuCacheSuffix = BuildCpuSpecExtraLabel(specs?.Cpu);
+
         var cpuKpis = new List<MetricSnapshot>
         {
             BuildSingleSensorKpi("cpu-util", "Utilization", cpuDevice?.Name ?? "CPU Package", "\uE950", cpuLoad, "%", snapshot.IsStale, cpuLoadHistory),
-            BuildSingleSensorKpi("cpu-temp", "Temperature", "Package / Die sensor", "\uE9CA", cpuTemp, "°C", snapshot.IsStale, cpuTempHistory),
+            BuildSingleSensorKpi("cpu-temp", "Temperature", "Package / Die sensor", "\uE9CA", cpuTemp, "°C", snapshot.IsStale, cpuTempHistory,
+                unavailableHint: "OEM/OS locked (HWiNFO64 optional)"),
             BuildClockKpi("cpu-clock", "Clock Speed", "Effective core clock", cpuClock, snapshot.IsStale, cpuClockHistory),
-            BuildSingleSensorKpi("cpu-power", "Package Power", "RAPL / Power sensor", "\uE945", cpuPower, "W", snapshot.IsStale, cpuPowerHistory),
+            BuildSingleSensorKpi("cpu-power", "Package Power", "RAPL / Power sensor", "\uE945", cpuPower, "W", snapshot.IsStale, cpuPowerHistory,
+                unavailableHint: "RAPL MSR locked (HWiNFO64 optional)"),
             new(
                 "cpu-cores",
-                "Monitored Cores",
+                "Physical Cores",
                 cpuDevice?.Name ?? "Topology",
                 "\uE950",
-                cpuCoreLoads.Count > 0 ? cpuCoreLoads.Count.ToString(CultureInfo.InvariantCulture) : "—",
-                cpuCoreLoads.Count > 0 ? "sensors" : "",
-                cpuCoreLoads.Count > 0 ? "Per-core load sensors active" : "No per-core sensors exposed",
-                $"Source: {snapshot.ProviderName}",
-                cpuCoreLoads.Count > 0 ? "LIVE" : "UNAVAILABLE",
-                cpuCoreLoads.Count > 0 ? DataAvailabilityState.Normal : DataAvailabilityState.Unavailable,
+                physicalCores.HasValue
+                    ? physicalCores.Value.ToString(CultureInfo.InvariantCulture)
+                    : cpuCoreLoads.Count > 0 ? cpuCoreLoads.Count.ToString(CultureInfo.InvariantCulture) : "—",
+                physicalCores.HasValue ? "cores" : (cpuCoreLoads.Count > 0 ? "sensors" : ""),
+                physicalCores.HasValue ? $"{physicalCores.Value} physical cores" : (cpuCoreLoads.Count > 0 ? "Per-core load sensors active" : "No per-core sensors exposed"),
+                string.IsNullOrEmpty(cpuCacheSuffix) ? $"Source: {snapshot.ProviderName}" : cpuCacheSuffix,
+                (physicalCores.HasValue || cpuCoreLoads.Count > 0) ? "LIVE" : "UNAVAILABLE",
+                (physicalCores.HasValue || cpuCoreLoads.Count > 0) ? DataAvailabilityState.Normal : DataAvailabilityState.Unavailable,
                 []),
             new(
                 "cpu-threads",
                 "Logical Processors",
                 "Windows OS Topology",
                 "\uE950",
-                Environment.ProcessorCount.ToString(CultureInfo.InvariantCulture),
+                logicalThreads.ToString(CultureInfo.InvariantCulture),
                 "threads",
                 "Reported by Windows OS",
                 "Standard-user read-only",
@@ -268,10 +282,13 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
         // Detailed sensor lists (only actually supported / reported readings + honest notes)
         var cpuSensorRows = ToSensorSnapshots(cpuReadings, refreshStamp, "\uE950");
         var gpuSensorRows = ToSensorSnapshots(gpuReadings, refreshStamp, "\uE7F4");
-        var memSensorRows = ToSensorSnapshots(memReadings, refreshStamp, "\uE964");
-        var storageRows = BuildStorageDetailRows(storageDevices, storageReadings, volumes, refreshStamp);
+        var memSensorRows = BuildMemoryDetailRows(specs?.Memory, memReadings, refreshStamp);
+        var storageRows = BuildStorageDetailRows(storageDevices, specs?.Disks, storageReadings, volumes, refreshStamp);
         var mbRows = BuildMotherboardDetailRows(mbDevice, mbReadings, refreshStamp);
         var (compatSummary, compatEntries) = BuildCompatibilityReport(snapshot, volumes, refreshStamp);
+
+        var memoryHeaderName = FormatMemoryHeaderName(specs?.Memory, memDevice?.Name);
+        var storageHeaderName = FormatStorageHeaderName(specs?.Disks, storageDevices, volumes);
 
         return new HardwareSnapshot(
             Header: header,
@@ -291,8 +308,8 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
             StorageDrives: storageRows,
             MotherboardSensors: mbRows,
             CompatibilityEntries: compatEntries,
-            MemoryDeviceName: memDevice?.Name ?? "System Memory",
-            StorageSummaryName: volumes.Count > 0 ? $"{volumes.Count} Fixed OS Volume(s)" : "Storage",
+            MemoryDeviceName: memoryHeaderName,
+            StorageSummaryName: storageHeaderName,
             MotherboardDeviceName: mbDevice?.Name ?? "Motherboard (Identity Unavailable)",
             CompatibilitySummary: compatSummary);
     }
@@ -563,6 +580,7 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
 
     private static MetricSnapshot BuildCpuOverviewTile(
         HardwareDeviceInfo? device,
+        CpuTopologyInfo? cpuTopology,
         HardwareSensorReading? load,
         HardwareSensorReading? temp,
         HardwareSensorReading? clock,
@@ -585,14 +603,19 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
                     : FormatUnavailableReason(load, isPollingRunning);
 
         var footerParts = new List<string>(3);
-        if (temp is { Quality: SensorQuality.Valid })
+        if (cpuTopology is { PhysicalCores: > 0 })
         {
-            footerParts.Add(FormatCompactValue(temp));
+            footerParts.Add($"{cpuTopology.PhysicalCores}C/{cpuTopology.LogicalProcessors}T");
         }
 
         if (clock is { Quality: SensorQuality.Valid })
         {
             footerParts.Add(FormatClockCompact(clock));
+        }
+
+        if (temp is { Quality: SensorQuality.Valid })
+        {
+            footerParts.Add(FormatCompactValue(temp));
         }
 
         if (power is { Quality: SensorQuality.Valid, Value: > 0 })
@@ -675,6 +698,7 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
 
     private static MetricSnapshot BuildMemoryOverviewTile(
         HardwareDeviceInfo? device,
+        SystemMemoryInfo? memInfo,
         double? usedGb,
         double? totalGb,
         double? loadPct,
@@ -697,9 +721,14 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
             ? $"{pctLabel} of {totalLabel}"
             : FormatUnavailableReason(usedReading, isPollingRunning);
 
+        var subtitle = FormatMemoryCompactSpec(memInfo) ?? device?.Name ?? "System Memory";
+
         var availGb = (usedGb.HasValue && totalGb.HasValue) ? Math.Max(0, totalGb.Value - usedGb.Value) : (double?)null;
+        var busPart = !string.IsNullOrWhiteSpace(memInfo?.ChannelSummary)
+            ? memInfo.ChannelSummary
+            : $"{totalLabel} total";
         var footer = availGb.HasValue
-            ? $"{availGb.Value.ToString("0.1", CultureInfo.InvariantCulture)} GB free  •  {totalLabel} total"
+            ? $"{availGb.Value.ToString("0.0", CultureInfo.InvariantCulture)} GB free  •  {busPart}"
             : "Physical memory unavailable";
 
         var effectivePct = loadPct ?? (hasValid ? (usedGb!.Value / totalGb!.Value) * 100.0 : (double?)null);
@@ -707,7 +736,7 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
         return new MetricSnapshot(
             "ram",
             "Memory",
-            device?.Name ?? "System Memory",
+            subtitle,
             "\uE964",
             primary,
             unit,
@@ -721,11 +750,13 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
 
     private static MetricSnapshot BuildStorageOverviewTile(
         IReadOnlyList<HardwareDeviceInfo> devices,
+        IReadOnlyList<PhysicalDiskInfo>? disks,
         IReadOnlyList<HardwareSensorReading> storageReadings,
         IReadOnlyList<StorageVolumeInfo> volumes,
         bool isStale)
     {
         var smartTemp = FindPrimaryTemperature(storageReadings, "Temperature", "Drive");
+        var diskActivity = ExtractBusiestDiskActivity(storageReadings);
 
         if (volumes.Count > 0)
         {
@@ -734,35 +765,50 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
             var usedBytes = Math.Max(0, totalBytes - freeBytes);
             var usedPct = totalBytes > 0 ? (usedBytes * 100.0) / totalBytes : 0.0;
 
-            var useTb = totalBytes >= BytesPerTiB;
-            var primary = useTb
-                ? (usedBytes / BytesPerTiB).ToString("0.00", CultureInfo.InvariantCulture)
-                : (usedBytes / BytesPerGiB).ToString("0", CultureInfo.InvariantCulture);
-            var totalDisplay = useTb
+            var useTbTotal = totalBytes >= BytesPerTiB;
+            var useTbFree = freeBytes >= BytesPerTiB;
+            var primaryFree = useTbFree
+                ? (freeBytes / BytesPerTiB).ToString("0.00", CultureInfo.InvariantCulture)
+                : (freeBytes / BytesPerGiB).ToString("0.0", CultureInfo.InvariantCulture);
+            var freeUnit = useTbFree ? "TB free" : "GB free";
+
+            var usedDisplay = usedBytes >= BytesPerTiB
+                ? $"{(usedBytes / BytesPerTiB).ToString("0.00", CultureInfo.InvariantCulture)} TB"
+                : $"{(usedBytes / BytesPerGiB).ToString("0.0", CultureInfo.InvariantCulture)} GB";
+            var totalDisplay = useTbTotal
                 ? $"{(totalBytes / BytesPerTiB).ToString("0.00", CultureInfo.InvariantCulture)} TB"
-                : $"{(totalBytes / BytesPerGiB).ToString("0", CultureInfo.InvariantCulture)} GB";
-            var freeDisplay = freeBytes >= BytesPerTiB
+                : $"{(totalBytes / BytesPerGiB).ToString("0.0", CultureInfo.InvariantCulture)} GB";
+            var freeDisplay = useTbFree
                 ? $"{(freeBytes / BytesPerTiB).ToString("0.00", CultureInfo.InvariantCulture)} TB free"
-                : $"{(freeBytes / BytesPerGiB).ToString("0", CultureInfo.InvariantCulture)} GB free";
+                : $"{(freeBytes / BytesPerGiB).ToString("0.0", CultureInfo.InvariantCulture)} GB free";
 
             var primaryVolume = volumes[0];
+            var primaryModel = disks is { Count: > 0 } ? disks[0].Model : null;
             var subtitle = volumes.Count == 1
-                ? $"{primaryVolume.RootPath.TrimEnd('\\')} {primaryVolume.VolumeLabel} ({primaryVolume.DriveFormat})"
+                ? (!string.IsNullOrWhiteSpace(primaryModel)
+                    ? $"{primaryVolume.RootPath.TrimEnd('\\')} {primaryModel}"
+                    : $"{primaryVolume.RootPath.TrimEnd('\\')} {primaryVolume.VolumeLabel} ({primaryVolume.DriveFormat})")
                 : $"{volumes.Count} Fixed Drives ({primaryVolume.RootPath.TrimEnd('\\')} + {volumes.Count - 1})";
 
-            var smartNote = smartTemp is { Quality: SensorQuality.Valid }
-                ? $"  •  {FormatCompactValue(smartTemp)}"
-                : string.Empty;
+            var speedNote = diskActivity is not null
+                ? $"R {FormatThroughputCompact(diskActivity.Value.ReadMbPerSec)} / W {FormatThroughputCompact(diskActivity.Value.WriteMbPerSec)}"
+                : smartTemp is { Quality: SensorQuality.Valid }
+                    ? FormatCompactValue(smartTemp)
+                    : string.Empty;
+
+            var footer = string.IsNullOrEmpty(speedNote)
+                ? freeDisplay
+                : $"{freeDisplay}  •  {speedNote}";
 
             return new MetricSnapshot(
                 "storage",
                 "Storage",
                 subtitle,
                 "\uEDA2",
-                primary,
-                useTb ? "TB" : "GB",
-                $"{usedPct.ToString("0", CultureInfo.InvariantCulture)}% of {totalDisplay} used",
-                $"{freeDisplay}{smartNote}",
+                primaryFree,
+                freeUnit,
+                $"{usedDisplay} used of {totalDisplay} ({usedPct.ToString("0", CultureInfo.InvariantCulture)}%)",
+                footer,
                 string.Empty,
                 DataAvailabilityState.Normal,
                 [],
@@ -816,10 +862,13 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
         var minFreePct = volumes.Count > 0
             ? volumes.Min(v => v.TotalBytes > 0 ? (v.AvailableFreeBytes * 100.0) / v.TotalBytes : 0.0)
             : (double?)null;
-        var smartCount = storageReadings.Count(r => r.Quality == SensorQuality.Valid);
+        var smartTempCount = storageReadings.Count(r => r.SensorType == HardwareSensorType.Temperature && r.Quality == SensorQuality.Valid);
+        var hasLiveDiskIo = storageReadings.Any(r => r.SensorType == HardwareSensorType.Throughput && r.Quality == SensorQuality.Valid);
         var diskDisplay = minFreePct.HasValue ? $"{minFreePct.Value.ToString("0", CultureInfo.InvariantCulture)}% free" : "Unavailable";
         var diskSource = minFreePct.HasValue
-            ? (smartCount > 0 ? $"{smartCount} drive thermal sensors active" : "Drive capacity active")
+            ? (smartTempCount > 0
+                ? $"{smartTempCount} drive temp sensor(s) active"
+                : hasLiveDiskIo ? "Capacity & live I/O active" : "Drive capacity active")
             : "No storage sensors available";
 
         var validFans = fanReadings.Count(r => r.Quality == SensorQuality.Valid);
@@ -879,12 +928,15 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
 
     private static List<HardwareComponentCard> BuildInventoryCards(
         HardwareDeviceInfo? cpuDevice,
+        CpuTopologyInfo? cpuTopology,
         List<HardwareSensorReading> cpuReadings,
         HardwareDeviceInfo? gpuDevice,
         List<HardwareSensorReading> gpuReadings,
         HardwareDeviceInfo? memDevice,
+        SystemMemoryInfo? memInfo,
         List<HardwareSensorReading> physicalMemReadings,
         List<HardwareDeviceInfo> storageDevices,
+        IReadOnlyList<PhysicalDiskInfo>? disks,
         List<HardwareSensorReading> storageReadings,
         IReadOnlyList<StorageVolumeInfo> volumes,
         HardwareDeviceInfo? mbDevice,
@@ -896,6 +948,7 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
         bool isPollingRunning)
     {
         var cpuLoad = FindCpuTotalLoad(cpuReadings);
+        var cpuClock = FindPrimaryClock(cpuReadings);
         var cpuTemp = FindPrimaryTemperature(cpuReadings, "Package", "Tctl", "Tdie", "Core Average");
         var cpuPower = FindPrimaryPower(cpuReadings, "Package", "Total");
         var cpuValid = cpuReadings.Count(r => r.Quality == SensorQuality.Valid);
@@ -912,12 +965,17 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
         var memState = ResolveCategoryState(memValid, memDevice is not null, isStale, isPollingRunning);
 
         var storageValid = storageReadings.Count(r => r.Quality == SensorQuality.Valid);
+        var diskActivity = ExtractBusiestDiskActivity(storageReadings);
         var storageState = volumes.Count > 0 || storageValid > 0
             ? (isStale && volumes.Count == 0 ? DataAvailabilityState.Stale : DataAvailabilityState.Normal)
             : DataAvailabilityState.Unavailable;
+        var freeGbSum = volumes.Count > 0 ? volumes.Sum(v => v.AvailableFreeBytes) / BytesPerGiB : 0.0;
+        var totalGbSum = volumes.Count > 0 ? volumes.Sum(v => v.TotalBytes) / BytesPerGiB : 0.0;
         var storageSummary = volumes.Count > 0
-            ? $"Volumes: {volumes.Count} fixed  •  Free: {(volumes.Sum(v => v.AvailableFreeBytes) / BytesPerGiB).ToString("0", CultureInfo.InvariantCulture)} GB"
-            : $"S.M.A.R.T. Sensors: {storageValid}";
+            ? diskActivity is not null
+                ? $"Free: {freeGbSum.ToString("0.0", CultureInfo.InvariantCulture)} / {totalGbSum.ToString("0.0", CultureInfo.InvariantCulture)} GB  •  R {FormatThroughputCompact(diskActivity.Value.ReadMbPerSec)} / W {FormatThroughputCompact(diskActivity.Value.WriteMbPerSec)}"
+                : $"Free: {freeGbSum.ToString("0.0", CultureInfo.InvariantCulture)} / {totalGbSum.ToString("0.0", CultureInfo.InvariantCulture)} GB ({volumes.Count} fixed volume(s))"
+            : $"Storage Sensors: {storageValid}";
 
         var mbValid = mbReadings.Count(r => r.Quality == SensorQuality.Valid);
         var mbState = mbValid > 0
@@ -937,14 +995,39 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
         var netDown = netReadings.FirstOrDefault(r => r.SensorType == HardwareSensorType.Throughput && r.Name.Contains("Download", StringComparison.OrdinalIgnoreCase) && r.Quality == SensorQuality.Valid);
         var netUp = netReadings.FirstOrDefault(r => r.SensorType == HardwareSensorType.Throughput && r.Name.Contains("Upload", StringComparison.OrdinalIgnoreCase) && r.Quality == SensorQuality.Valid);
 
+        var cpuTopoText = cpuTopology is { PhysicalCores: > 0 }
+            ? $"{cpuTopology.PhysicalCores} cores / {cpuTopology.LogicalProcessors} threads"
+            : $"{Environment.ProcessorCount} logical threads";
+
+        var cpuSummaryLine = cpuPower is { Quality: SensorQuality.Valid, Value: > 0 }
+            ? $"Load: {FormatCompactValue(cpuLoad)}  •  Clock: {FormatClockCompact(cpuClock)}  •  Temp: {FormatCompactValue(cpuTemp)}  •  Power: {FormatCompactValue(cpuPower)}"
+            : $"Load: {FormatCompactValue(cpuLoad)}  •  Clock: {FormatClockCompact(cpuClock)}  •  Temp: {FormatCompactValue(cpuTemp)}";
+
+        var memCardName = FormatMemoryCompactSpec(memInfo) ?? memDevice?.Name ?? "System Memory";
+        var memDetailLine = memInfo is { PopulatedSlots: > 0 }
+            ? $"{memInfo.ChannelSummary}  •  {memInfo.PopulatedSlots}/{memInfo.TotalSlots} slots  •  {memValid} live sensors"
+            : $"{memValid} physical memory sensor(s) active";
+
+        var primaryStorageName = storageDevices.Count > 0
+            ? storageDevices[0].Name
+            : disks is { Count: > 0 }
+                ? disks[0].Model
+                : volumes.Count > 0 ? $"{volumes[0].RootPath.TrimEnd('\\')} ({volumes[0].VolumeLabel})" : "Storage Drives";
+
+        var storageDetailLine = diskActivity is not null
+            ? $"Active {diskActivity.Value.ActivePercent.ToString("0", CultureInfo.InvariantCulture)}% ({diskActivity.Value.DriveName}) • {volumes.Count} volume(s)"
+            : storageValid > 0
+                ? $"{storageValid} storage sensor(s) active + OS DriveInfo"
+                : "OS volume capacity active • S.M.A.R.T. unavailable as standard user";
+
         return
         [
             new(
                 HardwareCategory.Processor,
                 "CPU",
                 cpuDevice?.Name ?? "No processor discovered",
-                $"Load: {FormatCompactValue(cpuLoad)}  •  Temp: {FormatCompactValue(cpuTemp)}  •  Power: {FormatCompactValue(cpuPower)}",
-                $"{cpuValid} of {cpuReadings.Count} sensors valid  •  {Environment.ProcessorCount} logical threads",
+                cpuSummaryLine,
+                $"{cpuTopoText}  •  {cpuValid} of {cpuReadings.Count} sensors valid",
                 FormatChipState(cpuState),
                 cpuState,
                 "\uE950"),
@@ -960,24 +1043,20 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
             new(
                 HardwareCategory.Memory,
                 "Memory",
-                memDevice?.Name ?? "System Memory",
+                memCardName,
                 ramUsed.HasValue && ramTotal.HasValue
                     ? $"Used: {ramUsed.Value.ToString("0.0", CultureInfo.InvariantCulture)} / {ramTotal.Value.ToString("0.0", CultureInfo.InvariantCulture)} GB  •  Load: {(ramPct.HasValue ? $"{ramPct.Value.ToString("0", CultureInfo.InvariantCulture)}%" : "—")}"
                     : "Used: — / —  •  Load: —",
-                $"{memValid} physical memory sensor(s) active",
+                memDetailLine,
                 FormatChipState(memState),
                 memState,
                 "\uE964"),
             new(
                 HardwareCategory.Storage,
                 "Storage",
-                storageDevices.Count > 0
-                    ? storageDevices[0].Name
-                    : volumes.Count > 0 ? $"{volumes[0].RootPath.TrimEnd('\\')} ({volumes[0].VolumeLabel})" : "Storage Drives",
+                primaryStorageName,
                 storageSummary,
-                storageValid > 0
-                    ? $"{storageValid} S.M.A.R.T. sensor(s) active + OS DriveInfo"
-                    : "OS volume capacity active • S.M.A.R.T. unavailable as standard user",
+                storageDetailLine,
                 FormatChipState(storageState),
                 storageState,
                 "\uEDA2"),
@@ -1049,8 +1128,89 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
         return points;
     }
 
+    private static List<SensorReadingSnapshot> BuildMemoryDetailRows(
+        SystemMemoryInfo? memInfo,
+        List<HardwareSensorReading> memReadings,
+        string refreshStamp)
+    {
+        var rows = new List<SensorReadingSnapshot>(memReadings.Count + 6);
+
+        if (memInfo is { PopulatedSlots: > 0 })
+        {
+            var installedGb = memInfo.TotalInstalledBytes / BytesPerGiB;
+            var speedLabel = memInfo.EffectiveSpeedMtPerSec.HasValue
+                ? $"{memInfo.EffectiveSpeedMtPerSec.Value.ToString(CultureInfo.InvariantCulture)} MT/s"
+                : "Speed unavailable";
+            var widthLabel = memInfo.PerModuleBusWidthBits.HasValue
+                ? $"{memInfo.PerModuleBusWidthBits.Value}-bit per DIMM"
+                : "Width unavailable";
+
+            rows.Add(new SensorReadingSnapshot(
+                "smbios:mem/summary",
+                "System Memory (SMBIOS)",
+                "Memory Generation, Speed & Bus Width",
+                $"{installedGb.ToString("0", CultureInfo.InvariantCulture)} GB {memInfo.PrimaryMemoryType}",
+                speedLabel,
+                $"SMBIOS Type 16/17 • {memInfo.ChannelSummary} • {widthLabel} • {memInfo.PopulatedSlots} of {memInfo.TotalSlots} slots used",
+                DataAvailabilityState.Normal,
+                "\uE964"));
+
+            foreach (var mod in memInfo.Modules)
+            {
+                var modGb = mod.CapacityBytes / BytesPerGiB;
+                var modSpeed = (mod.ConfiguredSpeedMtPerSec ?? mod.RatedSpeedMtPerSec) is { } s
+                    ? $"{s.ToString(CultureInfo.InvariantCulture)} MT/s"
+                    : "—";
+                var widthDetail = mod.DataWidthBits.HasValue
+                    ? (mod.TotalWidthBits.HasValue && mod.TotalWidthBits.Value != mod.DataWidthBits.Value
+                        ? $"{mod.DataWidthBits.Value}-bit data / {mod.TotalWidthBits.Value}-bit total (ECC)"
+                        : $"{mod.DataWidthBits.Value}-bit bus")
+                    : "Width unavailable";
+
+                rows.Add(new SensorReadingSnapshot(
+                    $"smbios:dimm/{mod.SlotLabel}",
+                    "SMBIOS Memory Device",
+                    $"{mod.SlotLabel} — {modGb.ToString("0", CultureInfo.InvariantCulture)} GB {mod.Manufacturer} {mod.MemoryType} ({mod.FormFactor})",
+                    modSpeed,
+                    string.Empty,
+                    $"{widthDetail} • Part: {mod.PartNumber}",
+                    DataAvailabilityState.Normal,
+                    "\uE964"));
+            }
+        }
+
+        // Disambiguate Physical RAM vs Virtual Memory (Commit) sensors cleanly so no two rows share an identical label.
+        foreach (var r in memReadings
+            .OrderBy(r => r.DeviceName.Contains("Virtual", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+            .ThenBy(r => QualitySortRank(r.Quality))
+            .ThenBy(r => r.SensorType)
+            .ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            var isVirtual = r.DeviceName.Contains("Virtual", StringComparison.OrdinalIgnoreCase);
+            var scopePrefix = isVirtual ? "Virtual Memory (Commit)" : "Physical RAM";
+            var state = MapQualityToAvailability(r.Quality);
+            var valueText = r.Quality == SensorQuality.Valid && r.Value.HasValue
+                ? FormatNumericOnly(r, FormatPatternForType(r.SensorType))
+                : FormatQualityLabel(r.Quality);
+
+            rows.Add(new SensorReadingSnapshot(
+                r.SensorId,
+                r.DeviceName,
+                $"{scopePrefix} — {r.Name}",
+                valueText,
+                r.Quality == SensorQuality.Valid ? r.Unit : string.Empty,
+                $"{r.ProviderName} • {r.SensorType} • {refreshStamp}",
+                state,
+                "\uE964",
+                r.DiagnosticNote));
+        }
+
+        return rows;
+    }
+
     private static List<SensorReadingSnapshot> BuildStorageDetailRows(
         List<HardwareDeviceInfo> storageDevices,
+        IReadOnlyList<PhysicalDiskInfo>? disks,
         List<HardwareSensorReading> storageReadings,
         IReadOnlyList<StorageVolumeInfo> volumes,
         string refreshStamp)
@@ -1063,32 +1223,72 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
             var freeGb = vol.AvailableFreeBytes / BytesPerGiB;
             var usedGb = Math.Max(0, totalGb - freeGb);
             var freePct = totalGb > 0 ? (freeGb * 100.0) / totalGb : 0.0;
+            var usedPct = totalGb > 0 ? (usedGb * 100.0) / totalGb : 0.0;
 
             rows.Add(new SensorReadingSnapshot(
                 $"os-vol:{vol.RootPath}",
                 $"{vol.RootPath.TrimEnd('\\')} ({vol.VolumeLabel})",
-                $"{vol.RootPath.TrimEnd('\\')} {vol.VolumeLabel} ({vol.DriveFormat}) — Used / Total",
-                $"{usedGb.ToString("0.0", CultureInfo.InvariantCulture)} / {totalGb.ToString("0.0", CultureInfo.InvariantCulture)}",
-                "GB",
-                $"Windows OS (DriveInfo) • {freePct.ToString("0.0", CultureInfo.InvariantCulture)}% free ({freeGb.ToString("0.0", CultureInfo.InvariantCulture)} GB free)",
+                $"{vol.RootPath.TrimEnd('\\')} {vol.VolumeLabel} ({vol.DriveFormat}) — Free Capacity",
+                $"{freeGb.ToString("0.0", CultureInfo.InvariantCulture)} GB free",
+                string.Empty,
+                $"Windows OS (DriveInfo) • {freePct.ToString("0.0", CultureInfo.InvariantCulture)}% free • {usedGb.ToString("0.0", CultureInfo.InvariantCulture)} GB used of {totalGb.ToString("0.0", CultureInfo.InvariantCulture)} GB total ({usedPct.ToString("0", CultureInfo.InvariantCulture)}%)",
                 DataAvailabilityState.Normal,
                 "\uEDA2"));
         }
 
-        rows.AddRange(ToSensorSnapshots(storageReadings, refreshStamp, "\uEDA2"));
+        // Per-physical-drive live speed & active utilization rows (clearly showing which drive is active at what speed).
+        var driveGroups = storageReadings
+            .Where(r => r.SensorType is HardwareSensorType.Throughput or HardwareSensorType.Load)
+            .GroupBy(r => r.DeviceId, StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
-        if (storageReadings.Count == 0 && storageDevices.Count == 0)
+        foreach (var group in driveGroups)
         {
+            var driveName = group.First().DeviceName;
+            var read = group.FirstOrDefault(r => r.SensorType == HardwareSensorType.Throughput && r.Name.Contains("Read", StringComparison.OrdinalIgnoreCase));
+            var write = group.FirstOrDefault(r => r.SensorType == HardwareSensorType.Throughput && r.Name.Contains("Write", StringComparison.OrdinalIgnoreCase));
+            var active = group.FirstOrDefault(r => r.SensorType == HardwareSensorType.Load && r.Name.Contains("Active", StringComparison.OrdinalIgnoreCase));
+
+            var readVal = read is { Quality: SensorQuality.Valid, Value: { } rv } ? rv : 0.0;
+            var writeVal = write is { Quality: SensorQuality.Valid, Value: { } wv } ? wv : 0.0;
+            var activeVal = active is { Quality: SensorQuality.Valid, Value: { } av } ? av : 0.0;
+            var isBusy = activeVal >= 1.0 || (readVal + writeVal) >= 0.05;
+            var activityBadge = activeVal >= 1.0
+                ? $"Active {activeVal.ToString("0", CultureInfo.InvariantCulture)}%"
+                : isBusy
+                    ? "Active <1%"
+                    : "Idle";
+
+            rows.Add(new SensorReadingSnapshot(
+                $"disk-io:{group.Key}",
+                driveName,
+                $"{driveName} — Live Speed ({activityBadge})",
+                $"R {FormatThroughputCompact(readVal)}  /  W {FormatThroughputCompact(writeVal)}",
+                string.Empty,
+                $"Windows PDH • {refreshStamp} • {(isBusy ? "Drive actively transferring data" : "No heavy disk I/O right now")}",
+                DataAvailabilityState.Normal,
+                "\uEDA2"));
+        }
+
+        // Include any S.M.A.R.T. temperature/wear/other storage sensors cleanly (without duplicating the summarized PDH rows).
+        var nonSummarySensors = storageReadings
+            .Where(r => !r.SensorId.StartsWith("winpdh:disk/", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        rows.AddRange(ToSensorSnapshots(nonSummarySensors, refreshStamp, "\uEDA2"));
+
+        if (nonSummarySensors.Count == 0)
+        {
+            var primaryDiskName = disks is { Count: > 0 } ? $"{disks[0].Model} ({disks[0].BusType})" : "S.M.A.R.T. Hardware Sensors";
             rows.Add(new SensorReadingSnapshot(
                 "storage-smart-unavailable",
-                "S.M.A.R.T. Hardware Sensors",
+                primaryDiskName,
                 "Drive Temperature & Wear Level (S.M.A.R.T.)",
                 "Unavailable",
                 "",
-                "Standard-user mode cannot access low-level NVMe/SATA S.M.A.R.T. IOCTLs",
+                "Standard-user mode cannot access NVMe/SATA S.M.A.R.T. IOCTLs",
                 DataAvailabilityState.Unavailable,
                 "\uEDA2",
-                "OS volume capacity above is collected safely via standard-user Windows DriveInfo."));
+                "Enable HWiNFO64 Shared Memory for S.M.A.R.T. temps."));
         }
 
         return rows;
@@ -1279,7 +1479,8 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
         HardwareSensorReading? reading,
         string fallbackUnit,
         bool isStale,
-        IReadOnlyList<double>? sparklinePoints = null)
+        IReadOnlyList<double>? sparklinePoints = null,
+        string? unavailableHint = null)
     {
         var state = reading is null
             ? DataAvailabilityState.Unavailable
@@ -1291,6 +1492,12 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
         var value = isDisplayable ? FormatNumericOnly(reading, FormatPatternForType(reading!.SensorType)) : "—";
         var unit = isDisplayable ? (string.IsNullOrEmpty(reading!.Unit) ? fallbackUnit : reading.Unit) : string.Empty;
 
+        var secondaryText = reading is { Quality: SensorQuality.Valid }
+            ? $"Sensor: {reading.Name}"
+            : (!string.IsNullOrWhiteSpace(unavailableHint)
+                ? unavailableHint
+                : (reading?.DiagnosticNote ?? NoSupportedDataMessage));
+
         return new MetricSnapshot(
             id,
             title,
@@ -1298,7 +1505,7 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
             glyph,
             value,
             unit,
-            reading is { Quality: SensorQuality.Valid } ? $"Sensor: {reading.Name}" : (reading?.DiagnosticNote ?? NoSupportedDataMessage),
+            secondaryText,
             reading is not null ? $"Source: {reading.ProviderName}" : "Not exposed in standard-user mode",
             FormatChipState(state),
             state,
@@ -1754,6 +1961,129 @@ public sealed class HardwareProjectionService : IHardwareProjectionService
         MonitoringPreset.Detailed => "Detailed",
         _ => "Low Resource",
     };
+
+    private static string? FormatMemoryCompactSpec(SystemMemoryInfo? memInfo)
+    {
+        if (memInfo is not { PopulatedSlots: > 0, TotalInstalledBytes: > 0 })
+        {
+            return null;
+        }
+
+        var gb = memInfo.TotalInstalledBytes / BytesPerGiB;
+        var speedPart = memInfo.EffectiveSpeedMtPerSec.HasValue
+            ? $"-{memInfo.EffectiveSpeedMtPerSec.Value.ToString(CultureInfo.InvariantCulture)}"
+            : string.Empty;
+        var perStickGb = memInfo.PopulatedSlots > 0 ? gb / memInfo.PopulatedSlots : gb;
+        return $"{gb.ToString("0", CultureInfo.InvariantCulture)} GB {memInfo.PrimaryMemoryType}{speedPart} • {memInfo.PopulatedSlots}×{perStickGb.ToString("0", CultureInfo.InvariantCulture)} GB";
+    }
+
+    private static string FormatMemoryHeaderName(SystemMemoryInfo? memInfo, string? fallbackDeviceName)
+    {
+        if (memInfo is not { PopulatedSlots: > 0, TotalInstalledBytes: > 0 })
+        {
+            return fallbackDeviceName ?? "System Memory";
+        }
+
+        var gb = memInfo.TotalInstalledBytes / BytesPerGiB;
+        var speed = memInfo.EffectiveSpeedMtPerSec.HasValue
+            ? $" • {memInfo.EffectiveSpeedMtPerSec.Value.ToString(CultureInfo.InvariantCulture)} MT/s"
+            : string.Empty;
+        var channel = !string.IsNullOrWhiteSpace(memInfo.ChannelSummary)
+            ? $" • {memInfo.ChannelSummary}"
+            : string.Empty;
+        return $"{gb.ToString("0", CultureInfo.InvariantCulture)} GB {memInfo.PrimaryMemoryType}{speed}{channel}";
+    }
+
+    private static string FormatStorageHeaderName(
+        IReadOnlyList<PhysicalDiskInfo>? disks,
+        List<HardwareDeviceInfo> storageDevices,
+        IReadOnlyList<StorageVolumeInfo> volumes)
+    {
+        if (disks is { Count: 1 })
+        {
+            return $"{disks[0].Model} ({disks[0].BusType}) • {volumes.Count} Volume(s)";
+        }
+
+        if (disks is { Count: > 1 })
+        {
+            return $"{disks.Count} Physical Drives • {volumes.Count} Fixed Volume(s)";
+        }
+
+        if (storageDevices.Count > 0)
+        {
+            return $"{storageDevices[0].Name} • {volumes.Count} Volume(s)";
+        }
+
+        return volumes.Count > 0 ? $"{volumes.Count} Fixed OS Volume(s)" : "Storage";
+    }
+
+    private static string BuildCpuSpecExtraLabel(CpuTopologyInfo? cpu)
+    {
+        if (cpu is null)
+        {
+            return string.Empty;
+        }
+
+        var parts = new List<string>(2);
+        if (cpu.MaxBoostClockMhz is > 0)
+        {
+            parts.Add($"Max {(cpu.MaxBoostClockMhz.Value / 1000.0).ToString("0.00", CultureInfo.InvariantCulture)} GHz");
+        }
+
+        if (cpu.L3CacheKb is >= 1024)
+        {
+            parts.Add($"{(cpu.L3CacheKb.Value / 1024.0).ToString("0", CultureInfo.InvariantCulture)} MB L3");
+        }
+
+        return string.Join("  •  ", parts);
+    }
+
+    private static (string DriveName, double ReadMbPerSec, double WriteMbPerSec, double ActivePercent)? ExtractBusiestDiskActivity(
+        IReadOnlyList<HardwareSensorReading> storageReadings)
+    {
+        var byDevice = storageReadings
+            .Where(r => r.SensorType is HardwareSensorType.Throughput or HardwareSensorType.Load && r.Quality == SensorQuality.Valid && r.Value.HasValue)
+            .GroupBy(r => r.DeviceId, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (byDevice.Count == 0)
+        {
+            return null;
+        }
+
+        (string DriveName, double ReadMbPerSec, double WriteMbPerSec, double ActivePercent)? best = null;
+        double bestScore = -1.0;
+
+        foreach (var grp in byDevice)
+        {
+            var read = grp.FirstOrDefault(r => r.SensorType == HardwareSensorType.Throughput && r.Name.Contains("Read", StringComparison.OrdinalIgnoreCase))?.Value ?? 0.0;
+            var write = grp.FirstOrDefault(r => r.SensorType == HardwareSensorType.Throughput && r.Name.Contains("Write", StringComparison.OrdinalIgnoreCase))?.Value ?? 0.0;
+            var active = grp.FirstOrDefault(r => r.SensorType == HardwareSensorType.Load && r.Name.Contains("Active", StringComparison.OrdinalIgnoreCase))?.Value ?? 0.0;
+            var score = (read + write) * 10.0 + active;
+            if (score > bestScore)
+            {
+                bestScore = score;
+                best = (grp.First().DeviceName, read, write, active);
+            }
+        }
+
+        return best;
+    }
+
+    private static string FormatThroughputCompact(double mbPerSec)
+    {
+        if (mbPerSec <= 0.0005)
+        {
+            return "0.0 MB/s";
+        }
+
+        if (mbPerSec < 1.0)
+        {
+            return $"{(mbPerSec * 1000.0).ToString("0", CultureInfo.InvariantCulture)} KB/s";
+        }
+
+        return $"{mbPerSec.ToString("0.0", CultureInfo.InvariantCulture)} MB/s";
+    }
 
     private static string CategoryGlyph(HardwareCategory category) => category switch
     {

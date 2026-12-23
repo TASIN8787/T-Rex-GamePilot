@@ -482,7 +482,7 @@ public sealed class DeterministicDiagnosticRuleEngine : IDiagnosticRuleEngine
                     Severity: DiagnosticSeverity.Critical,
                     TimestampUtc: ts,
                     Title: $"Critically Low Free Space on Volume {vol.RootPath}",
-                    Evidence: $"Volume {driveLabel} has only {freeGb:0.1} GB free of {totalGb:0.1} GB ({freePercent:0.1}% free, {vol.DriveFormat}).",
+                    Evidence: $"Volume {driveLabel} has only {freeGb:0.0} GB free of {totalGb:0.0} GB ({freePercent:0.0}% free, {vol.DriveFormat}).",
                     DataSource: "Windows OS DriveInfo (Read-Only)",
                     RuleId: "DIAG-STOR-001",
                     RuleVersion: RuleVersion,
@@ -501,7 +501,7 @@ public sealed class DeterministicDiagnosticRuleEngine : IDiagnosticRuleEngine
                     Severity: DiagnosticSeverity.Warning,
                     TimestampUtc: ts,
                     Title: $"Low Storage Headroom on Volume {vol.RootPath}",
-                    Evidence: $"Volume {driveLabel} has {freeGb:0.1} GB free of {totalGb:0.1} GB ({freePercent:0.1}% free, below recommended {StorageLowWarningPercent:0}% headroom).",
+                    Evidence: $"Volume {driveLabel} has {freeGb:0.0} GB free of {totalGb:0.0} GB ({freePercent:0.0}% free, below recommended {StorageLowWarningPercent:0}% headroom).",
                     DataSource: "Windows OS DriveInfo (Read-Only)",
                     RuleId: "DIAG-STOR-002",
                     RuleVersion: RuleVersion,
@@ -746,7 +746,7 @@ public sealed class DeterministicDiagnosticRuleEngine : IDiagnosticRuleEngine
                 continue;
             }
 
-            var displayResets = result.Entries.Where(e => e.EventId == 4101).ToList();
+            var displayResets = result.Entries.Where(IsDisplayTdrEvent).ToList();
             if (displayResets.Count > 0)
             {
                 findings.Add(new DiagnosticFinding(
@@ -766,7 +766,7 @@ public sealed class DeterministicDiagnosticRuleEngine : IDiagnosticRuleEngine
                     RecommendedNextInvestigation: "A display driver reset can result from driver bugs, game shader faults, unstable third-party overclocks, or thermal spikes (not necessarily GPU hardware failure). Verify official GPU driver version and disable third-party overclocks."));
             }
 
-            var unexpectedShutdowns = result.Entries.Where(e => e.EventId is 41 or 6008).ToList();
+            var unexpectedShutdowns = result.Entries.Where(IsUnexpectedShutdownEvent).ToList();
             if (unexpectedShutdowns.Count > 0)
             {
                 findings.Add(new DiagnosticFinding(
@@ -786,7 +786,7 @@ public sealed class DeterministicDiagnosticRuleEngine : IDiagnosticRuleEngine
                     RecommendedNextInvestigation: "Check AC power/PSU connections, battery health, and Windows Reliability Monitor for correlated BSOD bugcheck codes before suspecting hardware failure."));
             }
 
-            var diskIoErrors = result.Entries.Where(e => e.EventId is 7 or 51 or 153).ToList();
+            var diskIoErrors = result.Entries.Where(IsStorageSubsystemErrorEvent).ToList();
             if (diskIoErrors.Count > 0)
             {
                 findings.Add(new DiagnosticFinding(
@@ -795,7 +795,7 @@ public sealed class DeterministicDiagnosticRuleEngine : IDiagnosticRuleEngine
                     Severity: DiagnosticSeverity.Warning,
                     TimestampUtc: ts,
                     Title: "Windows Storage Subsystem I/O Warnings Logged",
-                    Evidence: $"Windows System log recorded {diskIoErrors.Count} storage I/O event(s) (Event ID 7/51/153); latest at {diskIoErrors[0].TimeCreatedUtc:yyyy-MM-dd HH:mm} UTC ({_redactor.RedactPersonalPaths(diskIoErrors[0].MessageSummary)}).",
+                    Evidence: $"Windows System log recorded {diskIoErrors.Count} storage I/O event(s) (Event ID 7/51/153 from storage driver); latest at {diskIoErrors[0].TimeCreatedUtc:yyyy-MM-dd HH:mm} UTC ({_redactor.RedactPersonalPaths(diskIoErrors[0].MessageSummary)}).",
                     DataSource: $"Windows Event Log ({result.Channel})",
                     RuleId: "DIAG-EVT-003",
                     RuleVersion: RuleVersion,
@@ -806,7 +806,7 @@ public sealed class DeterministicDiagnosticRuleEngine : IDiagnosticRuleEngine
                     RecommendedNextInvestigation: "Back up important data first, verify NVMe/SATA seating and storage controller drivers, and inspect SMART diagnostics via your drive manufacturer's official tool."));
             }
 
-            var appCrashes = result.Entries.Where(e => e.EventId is 1000 or 1002).ToList();
+            var appCrashes = result.Entries.Where(IsApplicationCrashEvent).ToList();
             if (appCrashes.Count > 0)
             {
                 findings.Add(new DiagnosticFinding(
@@ -897,6 +897,47 @@ public sealed class DeterministicDiagnosticRuleEngine : IDiagnosticRuleEngine
             RelatedGameOrSession: null,
             RecommendedNextInvestigation: "Open Integrations to verify optional companion tool status (OpenRGB, FanControl, HWiNFO, PresentMon)."));
     }
+
+    private static bool IsWarningOrHigher(string? levelDisplay) =>
+        !string.Equals(levelDisplay, "Information", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsDisplayTdrEvent(WindowsEventLogEntry entry) =>
+        entry.EventId == 4101 &&
+        (string.Equals(entry.ProviderName, "Display", StringComparison.OrdinalIgnoreCase) ||
+         entry.ProviderName.Contains("nvlddmkm", StringComparison.OrdinalIgnoreCase) ||
+         entry.ProviderName.Contains("amdkmd", StringComparison.OrdinalIgnoreCase) ||
+         entry.ProviderName.Contains("igfx", StringComparison.OrdinalIgnoreCase) ||
+         entry.ProviderName.Contains("dxgkrnl", StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsUnexpectedShutdownEvent(WindowsEventLogEntry entry) =>
+        IsWarningOrHigher(entry.LevelDisplay) &&
+        ((entry.EventId == 41 && entry.ProviderName.Contains("Kernel-Power", StringComparison.OrdinalIgnoreCase)) ||
+         (entry.EventId == 6008 && string.Equals(entry.ProviderName, "EventLog", StringComparison.OrdinalIgnoreCase)));
+
+    private static bool IsStorageSubsystemErrorEvent(WindowsEventLogEntry entry)
+    {
+        if (entry.EventId is not (7 or 51 or 153) || !IsWarningOrHigher(entry.LevelDisplay))
+        {
+            return false;
+        }
+
+        // Only real Windows storage drivers — excludes Microsoft-Windows-UserModePowerService (ID 51)
+        // and Microsoft-Windows-Kernel-Boot VBS notices (ID 153).
+        return string.Equals(entry.ProviderName, "disk", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(entry.ProviderName, "stornvme", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(entry.ProviderName, "storahci", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(entry.ProviderName, "storport", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(entry.ProviderName, "Ntfs", StringComparison.OrdinalIgnoreCase) ||
+               entry.ProviderName.StartsWith("iaStor", StringComparison.OrdinalIgnoreCase) ||
+               entry.ProviderName.StartsWith("nvme", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(entry.ProviderName, "partmgr", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(entry.ProviderName, "volmgr", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsApplicationCrashEvent(WindowsEventLogEntry entry) =>
+        IsWarningOrHigher(entry.LevelDisplay) &&
+        ((entry.EventId == 1000 && string.Equals(entry.ProviderName, "Application Error", StringComparison.OrdinalIgnoreCase)) ||
+         (entry.EventId == 1002 && string.Equals(entry.ProviderName, "Application Hang", StringComparison.OrdinalIgnoreCase)));
 
     private static string? FindDeviceName(HardwarePollSnapshot? snapshot, HardwareCategory category)
     {

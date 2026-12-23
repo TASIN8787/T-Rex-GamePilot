@@ -74,9 +74,93 @@ public sealed class WindowsEventLogReader : IWindowsEventLogReader
 
         var boundedMax = Math.Clamp(maxEntries, 1, 50);
         var boundedLookbackMs = (long)Math.Clamp(lookback.TotalMilliseconds, 60_000, TimeSpan.FromDays(30).TotalMilliseconds);
-        var query = BuildSafeXPathQuery(eventIds, boundedLookbackMs);
+        var query = BuildProviderScopedXPathQuery(channelName, eventIds, boundedLookbackMs);
 
         return Task.Run(() => ExecuteQuery(channelName, query, boundedMax, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>
+    /// Builds a provider- and severity-scoped XPath query for known System/Application diagnostic events
+    /// so unrelated informational events sharing an Event ID (e.g. UserModePowerService ID 51, Kernel-Boot ID 153,
+    /// or .NET Runtime Info ID 1000) never crowd out or false-positive against real crash/storage/TDR events.
+    /// </summary>
+    public static string BuildProviderScopedXPathQuery(
+        string channelName,
+        IReadOnlyCollection<int> eventIds,
+        long lookbackMilliseconds)
+    {
+        var clauses = new List<string>(6);
+        var idSet = new HashSet<int>(eventIds);
+
+        if (string.Equals(channelName, "System", StringComparison.OrdinalIgnoreCase))
+        {
+            if (idSet.Remove(4101))
+            {
+                clauses.Add("(Provider[@Name='Display'] and EventID=4101)");
+            }
+
+            if (idSet.Remove(41))
+            {
+                clauses.Add("(Provider[@Name='Microsoft-Windows-Kernel-Power'] and EventID=41 and Level<=2)");
+            }
+
+            if (idSet.Remove(6008))
+            {
+                clauses.Add("(Provider[@Name='EventLog'] and EventID=6008 and Level<=2)");
+            }
+
+            var diskIds = new List<int>(3);
+            if (idSet.Remove(7))
+            {
+                diskIds.Add(7);
+            }
+
+            if (idSet.Remove(51))
+            {
+                diskIds.Add(51);
+            }
+
+            if (idSet.Remove(153))
+            {
+                diskIds.Add(153);
+            }
+
+            if (diskIds.Count > 0)
+            {
+                var idExpr = string.Join(" or ", diskIds.Select(id => $"EventID={id}"));
+                clauses.Add($"((Provider[@Name='disk'] or Provider[@Name='stornvme'] or Provider[@Name='storahci'] or Provider[@Name='storport'] or Provider[@Name='Ntfs']) and ({idExpr}) and Level<=3)");
+            }
+        }
+        else if (string.Equals(channelName, "Application", StringComparison.OrdinalIgnoreCase))
+        {
+            if (idSet.Remove(1000))
+            {
+                clauses.Add("(Provider[@Name='Application Error'] and EventID=1000 and Level<=2)");
+            }
+
+            if (idSet.Remove(1002))
+            {
+                clauses.Add("(Provider[@Name='Application Hang'] and EventID=1002 and Level<=2)");
+            }
+        }
+
+        foreach (var remainingId in idSet)
+        {
+            if (remainingId > 0)
+            {
+                clauses.Add($"(EventID={remainingId} and Level<=3)");
+            }
+        }
+
+        if (clauses.Count == 0)
+        {
+            return BuildSafeXPathQuery(eventIds, lookbackMilliseconds);
+        }
+
+        var combined = string.Join(" or ", clauses);
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"*[System[({combined}) and TimeCreated[timediff(@SystemTime) <= {lookbackMilliseconds}]]]");
     }
 
     public static string BuildSafeXPathQuery(IReadOnlyCollection<int> eventIds, long lookbackMilliseconds)

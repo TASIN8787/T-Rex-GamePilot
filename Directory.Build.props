@@ -14,10 +14,10 @@
     <Product>T-Rex GamePilot</Product>
     <Description>Free, open-source, local-first Windows 11 gaming PC control centre.</Description>
     <Copyright>Copyright (c) 2026 T-Rex GamePilot Contributors</Copyright>
-    <Version>1.0.0-rc.1</Version>
+    <Version>1.0.0-rc.2</Version>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
-    <InformationalVersion>1.0.0-rc.1</InformationalVersion>
+    <InformationalVersion>1.0.0-rc.2</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Authors>T-Rex GamePilot Contributors</Authors>
     <NeutralLanguage>en-US</NeutralLanguage>

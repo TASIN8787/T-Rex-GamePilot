@@ -54,6 +54,60 @@ public sealed record StorageVolumeInfo(
     long TotalBytes,
     long AvailableFreeBytes);
 
+public sealed record CpuTopologyInfo(
+    int PhysicalCores,
+    int LogicalProcessors,
+    int? BaseClockMhz = null,
+    int? MaxBoostClockMhz = null,
+    int? L2CacheKb = null,
+    int? L3CacheKb = null);
+
+public sealed record MemoryModuleInfo(
+    string SlotLabel,
+    long CapacityBytes,
+    string MemoryType,
+    int? RatedSpeedMtPerSec,
+    int? ConfiguredSpeedMtPerSec,
+    int? DataWidthBits,
+    int? TotalWidthBits,
+    string FormFactor,
+    string Manufacturer,
+    string PartNumber);
+
+public sealed record SystemMemoryInfo(
+    int TotalSlots,
+    int PopulatedSlots,
+    long TotalInstalledBytes,
+    string PrimaryMemoryType,
+    int? EffectiveSpeedMtPerSec,
+    int? PerModuleBusWidthBits,
+    int? AggregateBusWidthBits,
+    string ChannelSummary,
+    IReadOnlyList<MemoryModuleInfo> Modules);
+
+public sealed record PhysicalDiskInfo(
+    int DiskIndex,
+    string Model,
+    string BusType);
+
+public sealed record SystemHardwareSpecs(
+    CpuTopologyInfo Cpu,
+    SystemMemoryInfo Memory,
+    IReadOnlyList<PhysicalDiskInfo> Disks);
+
+/// <summary>
+/// Zero-WMI standard-user static hardware topology &amp; SMBIOS provider
+/// (CPU physical core/thread/cache topology, DDR4/DDR5 RAM frequency/bus width/slots, physical disk models).
+/// </summary>
+public interface ISystemHardwareInfoProvider
+{
+    SystemHardwareSpecs GetSystemSpecs();
+
+    void InvalidateCache()
+    {
+    }
+}
+
 /// <summary>
 /// Read-only OS storage volume capacity provider (standard-user DriveInfo).
 /// Complements hardware S.M.A.R.T. sensors without requiring elevated disk IOCTL.
@@ -61,6 +115,10 @@ public sealed record StorageVolumeInfo(
 public interface IStorageVolumeProvider
 {
     IReadOnlyList<StorageVolumeInfo> GetFixedVolumes();
+
+    void InvalidateCache()
+    {
+    }
 }
 
 /// <summary>
