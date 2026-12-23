@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TRex.GamePilot.App.Views.PerformancePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:TRex.GamePilot.App.Controls">
+
+    <StackPanel Spacing="14">
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <controls:PageSubNavBar x:Name="SubNavBar" Grid.Column="0" />
+            <controls:StatusChip x:Name="PerfStatusChip" Grid.Column="1" />
+        </Grid>
+
+        <controls:InfoCalloutBanner x:Name="PerfBanner" Tone="Info" />
+
+        <!-- 1. LIVE PERFORMANCE VIEW (Board 06 8.1 & 8.2) -->
+        <StackPanel x:Name="LiveSection" Spacing="12">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <controls:PageSubNavBar x:Name="WindowRangeBar" Grid.Column="0" />
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button
+                        x:Name="RecordSessionButton"
+                        Content="Start Session"
+                        Style="{StaticResource PrimaryActionButtonStyle}"
+                        AutomationProperties.Name="Start or Stop Performance Session Recording"
+                        Click="OnRecordSessionClicked" />
+                    <Button
+                        x:Name="ToggleMonitoringButton"
+                        Content="Pause"
+                        Style="{StaticResource OutlineActionButtonStyle}"
+                        AutomationProperties.Name="Pause or Resume Hardware Monitoring"
+                        Click="OnToggleMonitoringClicked" />
+                </StackPanel>
+            </Grid>
+
+            <Grid x:Name="LiveKpiGrid" ColumnSpacing="10" RowSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+            </Grid>
+
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <controls:TelemetryChartFrame x:Name="LiveUtilChart" Grid.Column="0" />
+                <controls:TelemetryChartFrame x:Name="LiveTempChart" Grid.Column="1" />
+            </Grid>
+
+            <!-- Board 06 8.2: PresentMon FPS & Frame-Time Conditional UI -->
+            <controls:SurfaceCard Title="FPS &amp; Frame-Time Monitoring (Intel PresentMon)" Subtitle="Never fabricated — active only when a verified PresentMon provider (MIT) is connected" IconGlyph="&#xE9D9;">
+                <Grid x:Name="PresentMonHost" />
+            </controls:SurfaceCard>
+        </StackPanel>
+
+        <!-- 2. GAMING SESSIONS HISTORY (Board 06 8.3) -->
+        <StackPanel x:Name="SessionsSection" Spacing="12" Visibility="Collapsed">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock x:Name="SessionsSummaryText" Style="{StaticResource BodyTextStyle}" VerticalAlignment="Center" />
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <Button
+                        x:Name="RefreshSessionsButton"
+                        Content="Refresh"
+                        Style="{StaticResource OutlineActionButtonStyle}"
+                        AutomationProperties.Name="Refresh Recorded Gaming Sessions"
+                        Click="OnRefreshSessionsClicked" />
+                    <Button
+                        x:Name="ExportLatestCsvButton"
+                        Content="Export Latest CSV"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        AutomationProperties.Name="Export Latest Gaming Session to CSV"
+                        Click="OnExportLatestCsvClicked" />
+                </StackPanel>
+            </Grid>
+
+            <StackPanel x:Name="SessionsListHost" Spacing="8" />
+        </StackPanel>
+
+        <!-- 3. SESSION DETAILS (Board 06 8.4) -->
+        <StackPanel x:Name="SessionDetailSection" Spacing="12" Visibility="Collapsed">
+            <Grid x:Name="SessionDetailHost" />
+            <Grid x:Name="SessionDetailChartsGrid" ColumnSpacing="12" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <controls:TelemetryChartFrame x:Name="SessionUtilChart" Grid.Column="0" />
+                <controls:TelemetryChartFrame x:Name="SessionTempChart" Grid.Column="1" />
+            </Grid>
+        </StackPanel>
+
+        <!-- 4. SESSION COMPARISONS (Board 06 8.5) -->
+        <StackPanel x:Name="ComparisonSection" Spacing="12" Visibility="Collapsed">
+            <controls:SurfaceCard x:Name="ComparisonPickerCard" Title="Select Two Recorded Sessions" Subtitle="Compare observed session summaries side by side (correlational only — never claims causal FPS gains)" IconGlyph="&#xE9D9;" Visibility="Collapsed">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <ComboBox
+                        x:Name="CompareSessionACombo"
+                        Grid.Column="0"
+                        Header="Session A (Baseline)"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="Select Baseline Session A for Comparison"
+                        SelectionChanged="OnCompareSelectionChanged" />
+                    <ComboBox
+                        x:Name="CompareSessionBCombo"
+                        Grid.Column="1"
+                        Header="Session B (Comparison)"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="Select Comparison Session B"
+                        SelectionChanged="OnCompareSelectionChanged" />
+                </Grid>
+            </controls:SurfaceCard>
+
+            <Grid x:Name="ComparisonHost" />
+        </StackPanel>
+
+        <!-- 5. EXPORT & DATA MANAGEMENT (Board 06 8.6) -->
+        <StackPanel x:Name="DataManagementSection" Spacing="12" Visibility="Collapsed">
+            <controls:SurfaceCard Title="Performance History &amp; Storage Budget" Subtitle="Bounded memory ring buffer with batched interval snapshots (never per-tick disk writes)" IconGlyph="&#xEDA2;">
+                <StackPanel Spacing="12">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <controls:SensorRow x:Name="DbSizeRow" Grid.Column="0" Label="Total Database Size" IconGlyph="&#xEDA2;" />
+                        <controls:SensorRow x:Name="SessionCountRow" Grid.Column="1" Label="Recorded Sessions" IconGlyph="&#xE9D9;" />
+                        <controls:SensorRow x:Name="RetentionRow" Grid.Column="2" Label="Retention Policy" IconGlyph="&#xE81C;" />
+                    </Grid>
+
+                    <ComboBox
+                        x:Name="SnapshotIntervalCombo"
+                        Header="Snapshot Persistence Interval (Batched SQLite)"
+                        Width="340"
+                        AutomationProperties.Name="Session Snapshot Persistence Interval"
+                        SelectionChanged="OnSnapshotIntervalChanged" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button
+                            x:Name="ExportLatestStorageBtn"
+                            Content="Export Latest CSV (App Folder)"
+                            Style="{StaticResource SecondaryActionButtonStyle}"
+                            AutomationProperties.Name="Export Latest Session CSV to Local Exports Folder"
+                            Click="OnQuickExportLatestClicked" />
+                        <Button
+                            x:Name="BackupDbBtn"
+                            Content="Backup Local Database"
+                            Style="{StaticResource OutlineActionButtonStyle}"
+                            AutomationProperties.Name="Create Online SQLite Database Backup"
+                            Click="OnBackupDatabaseClicked" />
+                        <Button
+                            x:Name="PruneHistoryBtn"
+                            Content="Prune Expired History"
+                            Style="{StaticResource OutlineActionButtonStyle}"
+                            AutomationProperties.Name="Prune Expired Performance Sessions"
+                            Click="OnPruneHistoryClicked" />
+                        <Button
+                            x:Name="ClearSessionsBtn"
+                            Content="Clear Completed Sessions"
+                            Style="{StaticResource OutlineActionButtonStyle}"
+                            AutomationProperties.Name="Clear All Completed Performance Sessions"
+                            Click="OnClearSessionsClicked" />
+                    </StackPanel>
+                </StackPanel>
+            </controls:SurfaceCard>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

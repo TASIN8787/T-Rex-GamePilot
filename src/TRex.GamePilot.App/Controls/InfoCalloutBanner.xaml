@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TRex.GamePilot.App.Controls.InfoCalloutBanner"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border
+        x:Name="BannerBorder"
+        Background="{StaticResource StatusInfoBgBrush}"
+        BorderBrush="{StaticResource StatusInfoBorderBrush}"
+        BorderThickness="1"
+        CornerRadius="{StaticResource RadiusMedium}"
+        Padding="14,10">
+        <Grid ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <FontIcon
+                x:Name="BannerIcon"
+                Grid.Column="0"
+                FontFamily="{StaticResource AppIconFontFamily}"
+                FontSize="15"
+                Foreground="{StaticResource StatusInfoBrush}"
+                Glyph="&#xE946;"
+                VerticalAlignment="Top"
+                Margin="0,2,0,0" />
+
+            <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock
+                    x:Name="TitleText"
+                    Style="{StaticResource CardTitleTextStyle}"
+                    FontSize="12.5"
+                    Visibility="Collapsed" />
+                <TextBlock
+                    x:Name="MessageText"
+                    Style="{StaticResource BodyTextStyle}"
+                    FontSize="12"
+                    Foreground="{StaticResource TextPrimaryBrush}" />
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

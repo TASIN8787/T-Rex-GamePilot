@@ -1,0 +1,41 @@
+# Build results
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+AppPackages/
+BundleArtifacts/
+artifacts/
+TestResults/
+coverage/
+*.trx
+*.coverage
+*.coveragexml
+
+# IDE / User files
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+.winapp/
+
+# Local runtime data & private reports
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.jsonl
+*.log
+*.pfx
+*.snk
+*.cer
+
+# Large local reference kits / unbundled design exports (keep assets/design-reference/README.md)
+Design reference/
+T-Rex-GamePilot-Antigravity-Kit-v1.0.0/
+assets/design-reference/*.jpg
+assets/design-reference/*.png
+qa-captures/

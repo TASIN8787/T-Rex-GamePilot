@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TRex.GamePilot.App.Views.NotificationsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:TRex.GamePilot.App.Controls">
+
+    <StackPanel Spacing="14">
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <controls:PageSubNavBar x:Name="FilterBar" Grid.Column="0" />
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <controls:StatusChip x:Name="UnreadChip" />
+                <Button x:Name="MarkReadButton" Content="Mark All Read" Style="{StaticResource SecondaryActionButtonStyle}" Click="OnMarkAllReadClick" />
+                <Button x:Name="ClearAllButton" Content="Clear All" Style="{StaticResource OutlineActionButtonStyle}" Click="OnClearAllClick" />
+                <Button x:Name="NotifSettingsButton" Content="Preferences" Style="{StaticResource OutlineActionButtonStyle}" Click="OnOpenPreferencesClick" />
+            </StackPanel>
+        </Grid>
+
+        <controls:InfoCalloutBanner x:Name="NotifBanner" Tone="Info" />
+
+        <StackPanel x:Name="NotificationsListHost" Spacing="10" />
+
+        <TextBlock
+            x:Name="RetentionCaptionText"
+            Text="Notifications are stored locally in SQLite and automatically pruned based on your configured retention window."
+            Style="{StaticResource CaptionTextStyle}" />
+    </StackPanel>
+</UserControl>

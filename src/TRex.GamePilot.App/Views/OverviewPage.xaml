@@ -1,0 +1,245 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TRex.GamePilot.App.Views.OverviewPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:TRex.GamePilot.App.Controls">
+
+    <StackPanel Spacing="12">
+
+        <!-- 1A. Slim 1-Line Healthy Status Strip (shown when all monitored hardware is healthy) -->
+        <Border
+            x:Name="HealthyStatusStrip"
+            Background="{StaticResource HeroBannerBackgroundBrush}"
+            BorderBrush="{StaticResource BorderSubtleBrush}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource RadiusMedium}"
+            Padding="14,7">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Grid Grid.Column="0" ColumnSpacing="8" VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Ellipse
+                        Grid.Column="0"
+                        Width="7"
+                        Height="7"
+                        Fill="{StaticResource StatusHealthyBrush}"
+                        VerticalAlignment="Center" />
+                    <TextBlock
+                        x:Name="SlimStatusTitleText"
+                        Grid.Column="1"
+                        Style="{StaticResource CardTitleTextStyle}"
+                        FontSize="12.5"
+                        VerticalAlignment="Center" />
+                    <TextBlock
+                        Grid.Column="2"
+                        Text="•"
+                        Style="{StaticResource CaptionTextStyle}"
+                        VerticalAlignment="Center" />
+                    <TextBlock
+                        x:Name="SlimStatusDetailText"
+                        Grid.Column="3"
+                        Style="{StaticResource CaptionTextStyle}"
+                        FontSize="12"
+                        Foreground="{StaticResource TextSecondaryBrush}"
+                        TextTrimming="CharacterEllipsis"
+                        VerticalAlignment="Center" />
+                </Grid>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button
+                        Content="Refresh"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        MinHeight="28"
+                        Padding="11,4"
+                        FontSize="12"
+                        Command="{x:Bind ViewModel.RefreshNowCommand}"
+                        AutomationProperties.Name="Refresh hardware sensors"
+                        ToolTipService.ToolTip="Poll hardware sensors now" />
+                    <Button
+                        Content="Provider Info"
+                        Style="{StaticResource OutlineActionButtonStyle}"
+                        MinHeight="28"
+                        Padding="11,4"
+                        FontSize="12"
+                        Command="{x:Bind ViewModel.ShowProviderInfoCommand}"
+                        ToolTipService.ToolTip="View active hardware data source details" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 1B. Expanded Alert Banner (shown only on warnings, stale sensors, errors, paused, or debug preview) -->
+        <Border
+            x:Name="AlertStatusBanner"
+            Background="{StaticResource HeroBannerBackgroundBrush}"
+            BorderBrush="{StaticResource BorderSubtleBrush}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource RadiusCard}"
+            Padding="16,12"
+            Visibility="Collapsed">
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Border
+                    Grid.Column="0"
+                    Width="40"
+                    Height="40"
+                    CornerRadius="10"
+                    Background="{StaticResource SurfaceCardBrush}"
+                    BorderBrush="{StaticResource BorderSubtleBrush}"
+                    BorderThickness="1"
+                    VerticalAlignment="Center">
+                    <FontIcon
+                        FontFamily="{StaticResource AppIconFontFamily}"
+                        FontSize="18"
+                        Foreground="{StaticResource StatusWarningBrush}"
+                        Glyph="&#xE7F8;"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center" />
+                </Border>
+
+                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock
+                        x:Name="BannerTitleText"
+                        Style="{StaticResource SectionTitleTextStyle}"
+                        FontSize="15" />
+                    <TextBlock
+                        x:Name="BannerDescriptionText"
+                        Style="{StaticResource BodyTextStyle}"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <controls:StatusChip
+                        x:Name="BannerStatusChip"
+                        Tone="Neutral" />
+                    <Button
+                        Content="Refresh"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        Command="{x:Bind ViewModel.RefreshNowCommand}"
+                        AutomationProperties.Name="Refresh hardware sensors now"
+                        ToolTipService.ToolTip="Poll hardware sensors now" />
+                    <Button
+                        Content="Provider Info"
+                        Style="{StaticResource OutlineActionButtonStyle}"
+                        Command="{x:Bind ViewModel.ShowProviderInfoCommand}"
+                        AutomationProperties.Name="Show hardware provider info"
+                        ToolTipService.ToolTip="View hardware data source details" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 2. Four Hardware Metric Tiles (Board 01 4-Column KPI Row) -->
+        <Grid x:Name="KpiGrid" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+        </Grid>
+
+        <!-- 3. Dual 60-Second Telemetry Charts (Board 01 Middle Row) -->
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <controls:TelemetryChartFrame
+                x:Name="UtilizationChart"
+                Grid.Column="0" />
+
+            <controls:TelemetryChartFrame
+                x:Name="ThermalChart"
+                Grid.Column="1" />
+        </Grid>
+
+        <!-- 4. Bottom 4-Column Operational Deck (Board 01 Bottom Row) -->
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Active Game Session -->
+            <controls:SurfaceCard Grid.Column="0" Title="Active Game Session" IconGlyph="&#xE7FC;">
+                <Grid RowSpacing="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Border
+                        Grid.Row="0"
+                        Background="{StaticResource SurfaceCardBrush}"
+                        BorderBrush="{StaticResource BorderMutedBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{StaticResource RadiusMedium}"
+                        Padding="12,14">
+                        <StackPanel x:Name="ActiveGamePanel" Spacing="5" VerticalAlignment="Center" />
+                    </Border>
+
+                    <Button
+                        Grid.Row="1"
+                        x:Name="SessionCtaButton"
+                        Content="Open Game Library"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        HorizontalAlignment="Stretch"
+                        Command="{x:Bind ViewModel.OpenGameLibraryCommand}" />
+                </Grid>
+            </controls:SurfaceCard>
+
+            <!-- System Health -->
+            <controls:SurfaceCard Grid.Column="1" Title="System Health" IconGlyph="&#xE95E;">
+                <StackPanel x:Name="HealthRowsPanel" Spacing="7" />
+            </controls:SurfaceCard>
+
+            <!-- Recent Activity -->
+            <controls:SurfaceCard Grid.Column="2" Title="Recent Activity" IconGlyph="&#xE81C;">
+                <StackPanel x:Name="RecentActivityPanel" Spacing="9" />
+            </controls:SurfaceCard>
+
+            <!-- Quick Actions -->
+            <controls:SurfaceCard Grid.Column="3" Title="Quick Actions" IconGlyph="&#xE945;">
+                <StackPanel Spacing="7">
+                    <Button
+                        Content="Open Hardware Monitor"
+                        Style="{StaticResource QuickActionButtonStyle}"
+                        Command="{x:Bind ViewModel.OpenHardwareCommand}" />
+                    <Button
+                        Content="Open Game Library"
+                        Style="{StaticResource QuickActionButtonStyle}"
+                        Command="{x:Bind ViewModel.OpenGameLibraryCommand}" />
+                    <Button
+                        Content="Open Diagnostics"
+                        Style="{StaticResource QuickActionButtonStyle}"
+                        Command="{x:Bind ViewModel.OpenDiagnosticsCommand}" />
+                    <Button
+                        Content="Manage Game Profiles"
+                        Style="{StaticResource QuickActionButtonStyle}"
+                        Command="{x:Bind ViewModel.OpenProfilesCommand}" />
+                    <Button
+                        Content="Manage RGB Lighting"
+                        Style="{StaticResource QuickActionButtonStyle}"
+                        Command="{x:Bind ViewModel.OpenRgbLightingCommand}" />
+                </StackPanel>
+            </controls:SurfaceCard>
+        </Grid>
+    </StackPanel>
+</UserControl>

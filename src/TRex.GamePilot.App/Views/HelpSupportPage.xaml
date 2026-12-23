@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TRex.GamePilot.App.Views.HelpSupportPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:TRex.GamePilot.App.Controls">
+
+    <StackPanel Spacing="14">
+        <controls:InfoCalloutBanner
+            Tone="Healthy"
+            Title="Free, Open-Source &amp; Local-First"
+            Message="T-Rex GamePilot requires no account, displays no advertisements, uploads no telemetry by default, installs zero kernel drivers or Windows services, and runs as a standard Windows user." />
+
+        <Grid ColumnSpacing="14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <controls:SurfaceCard Grid.Column="0" Title="Local Data, Logs &amp; Support Paths" Subtitle="Everything stays on your PC under %LOCALAPPDATA%\TRexGamePilot" IconGlyph="&#xE897;">
+                <StackPanel Spacing="8">
+                    <controls:SensorRow x:Name="DataFolderRow" IconGlyph="&#xEDA2;" Label="SQLite Local Database Folder" SourceLabel="Local-first WAL storage" ValueDisplay="Ready" />
+                    <controls:SensorRow x:Name="LogsFolderRow" IconGlyph="&#xE95E;" Label="Bounded Daily Logs Folder" SourceLabel="7-day auto-retention" ValueDisplay="Ready" />
+                    <controls:SensorRow x:Name="ExportsFolderRow" IconGlyph="&#xE8E5;" Label="Redacted Reports &amp; CSV Exports" SourceLabel="Personal paths redacted" ValueDisplay="Ready" />
+                    <controls:SensorRow IconGlyph="&#xE838;" Label="Privilege &amp; Safety Policy" SourceLabel="Standard-user asInvoker (zero anti-cheat injection)" ValueDisplay="Verified" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
+                        <Button x:Name="OpenDataFolderButton" Content="Open Local Data Folder" Style="{StaticResource SecondaryActionButtonStyle}" Click="OnOpenDataFolderClick" />
+                        <Button x:Name="OpenLogsFolderButton" Content="Open Logs Folder" Style="{StaticResource OutlineActionButtonStyle}" Click="OnOpenLogsFolderClick" />
+                    </StackPanel>
+                </StackPanel>
+            </controls:SurfaceCard>
+
+            <controls:SurfaceCard Grid.Column="1" Title="Quick Navigation &amp; Shortcuts" Subtitle="Keyboard-accessible workspace navigation" IconGlyph="&#xE765;">
+                <StackPanel Spacing="8">
+                    <controls:SensorRow IconGlyph="&#xE80F;" Label="Overview / Hardware / Games" SourceLabel="Ctrl+Shift+O / H / G" ValueDisplay="Active" />
+                    <controls:SensorRow IconGlyph="&#xE9D9;" Label="Performance / Diagnostics / Settings" SourceLabel="Ctrl+Shift+P / D / S" ValueDisplay="Active" />
+                    <controls:SensorRow IconGlyph="&#xE700;" Label="Toggle Sidebar / Focus Search" SourceLabel="Ctrl+B / Ctrl+K" ValueDisplay="Active" />
+                    <controls:SensorRow IconGlyph="&#xE7E8;" Label="System Tray Quick Menu" SourceLabel="Right-click taskbar tray icon for live controls" ValueDisplay="Active" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
+                        <Button Content="Open Troubleshooting" Style="{StaticResource PrimaryActionButtonStyle}" Click="OnOpenTroubleshootingClick" />
+                        <Button Content="Open Diagnostics" Style="{StaticResource SecondaryActionButtonStyle}" Click="OnOpenDiagnosticsClick" />
+                        <Button Content="Open Settings" Style="{StaticResource OutlineActionButtonStyle}" Click="OnOpenSettingsClick" />
+                    </StackPanel>
+                </StackPanel>
+            </controls:SurfaceCard>
+        </Grid>
+
+        <controls:SurfaceCard Title="Frequently Asked Questions" Subtitle="Search local guidance on sensors, standard-user limits, startup, and safety" IconGlyph="&#xE897;">
+            <StackPanel Spacing="10">
+                <TextBox
+                    x:Name="FaqSearchBox"
+                    PlaceholderText="Filter FAQ topics (e.g. temperatures, FPS, HWiNFO, tray, startup, RGB)..."
+                    AutomationProperties.Name="Search Help FAQ"
+                    TextChanged="OnFaqSearchChanged" />
+                <StackPanel x:Name="FaqListHost" Spacing="8" />
+            </StackPanel>
+        </controls:SurfaceCard>
+    </StackPanel>
+</UserControl>

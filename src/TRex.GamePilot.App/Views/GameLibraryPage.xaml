@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TRex.GamePilot.App.Views.GameLibraryPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:TRex.GamePilot.App.Controls">
+
+    <StackPanel Spacing="12">
+        <!-- Row 1: Sub-Navigation -->
+        <controls:PageSubNavBar x:Name="SubNavBar" />
+
+        <!-- Row 2: Live Library Status & Action Toolbar -->
+        <Border
+            Background="{StaticResource SurfaceCardBrush}"
+            BorderBrush="{StaticResource BorderSubtleBrush}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource RadiusMedium}"
+            Padding="12,8">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <controls:StatusChip x:Name="LibraryChip" />
+                    <TextBlock
+                        x:Name="ProcessStatusText"
+                        Style="{StaticResource CaptionTextStyle}"
+                        Foreground="{StaticResource TextSecondaryBrush}"
+                        VerticalAlignment="Center"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button
+                        x:Name="RefreshLibraryButton"
+                        Content="Refresh Library"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        Click="OnRefreshLibraryClick"
+                        AutomationProperties.Name="Scan local game launchers and refresh library"
+                        ToolTipService.ToolTip="Scan local Steam, Epic Games and GOG manifests (read-only, no login required)" />
+                    <Button
+                        x:Name="AddGameToolbarButton"
+                        Content="+ Add Game"
+                        Style="{StaticResource PrimaryActionButtonStyle}"
+                        Click="OnAddGameTabClick"
+                        AutomationProperties.Name="Add a game manually" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Ambiguous Running Process Resolution Banner (visible only when an ambiguous process match occurs) -->
+        <Border
+            x:Name="AmbiguousBannerBorder"
+            Background="{StaticResource StatusWarningBgBrush}"
+            BorderBrush="{StaticResource StatusWarningBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource RadiusMedium}"
+            Padding="14,10"
+            Visibility="Collapsed">
+            <StackPanel x:Name="AmbiguousBannerContent" Spacing="8" />
+        </Border>
+
+        <controls:InfoCalloutBanner x:Name="LibraryBanner" Tone="Info" />
+
+        <!-- 1. GAME LIBRARY (Board 05 7.1) -->
+        <StackPanel x:Name="LibrarySection" Spacing="10">
+            <Grid ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBox
+                    x:Name="LibrarySearchBox"
+                    Grid.Column="0"
+                    PlaceholderText="Search local games by title, executable, or install path..."
+                    TextChanged="OnSearchChanged"
+                    AutomationProperties.Name="Search game library" />
+
+                <ComboBox
+                    x:Name="SortModeCombo"
+                    Grid.Column="1"
+                    Width="182"
+                    SelectedIndex="0"
+                    SelectionChanged="OnSortModeChanged"
+                    AutomationProperties.Name="Sort game library">
+                    <ComboBoxItem Content="Sort: Title (A–Z)" />
+                    <ComboBoxItem Content="Sort: Recently Played" />
+                    <ComboBoxItem Content="Sort: Launcher" />
+                    <ComboBoxItem Content="Sort: Needs Review First" />
+                </ComboBox>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button
+                        x:Name="GridLayoutButton"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        Click="OnGridViewClick"
+                        Padding="10,6"
+                        AutomationProperties.Name="Grid view"
+                        ToolTipService.ToolTip="Grid view">
+                        <FontIcon FontFamily="{StaticResource AppIconFontFamily}" FontSize="14" Glyph="&#xF0E2;" />
+                    </Button>
+                    <Button
+                        x:Name="ListLayoutButton"
+                        Style="{StaticResource OutlineActionButtonStyle}"
+                        Click="OnListViewClick"
+                        Padding="10,6"
+                        AutomationProperties.Name="List view"
+                        ToolTipService.ToolTip="List view">
+                        <FontIcon FontFamily="{StaticResource AppIconFontFamily}" FontSize="14" Glyph="&#xE8FD;" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <controls:PageSubNavBar x:Name="LauncherFilterBar" />
+
+            <Grid x:Name="GamesHost" ColumnSpacing="12" RowSpacing="12" />
+        </StackPanel>
+
+        <!-- 2. ADD GAME SCREEN (Board 05 7.2) -->
+        <StackPanel x:Name="AddGameSection" Spacing="10" Visibility="Collapsed">
+            <controls:SurfaceCard Title="Add a Game to Library" Subtitle="Register an installed local executable (.exe) or folder — no launcher credentials are ever requested" IconGlyph="&#xE7FC;">
+                <StackPanel Spacing="9" MaxWidth="720" HorizontalAlignment="Left">
+                    <RadioButtons
+                        x:Name="AddMethodRadios"
+                        Header="Discovery Method"
+                        SelectedIndex="0"
+                        SelectionChanged="OnAddMethodChanged">
+                        <RadioButton Content="Browse for executable file (.exe)" />
+                        <RadioButton Content="Select local installation folder (auto-scan executables)" />
+                        <RadioButton Content="Scan configured local launcher manifests (Steam / Epic / GOG)" />
+                    </RadioButtons>
+
+                    <StackPanel x:Name="ManualFieldsPanel" Spacing="9">
+                        <TextBox
+                            x:Name="ManualTitleBox"
+                            Header="Game Name (optional — auto-fills from executable or folder)"
+                            PlaceholderText="e.g., Cyberpunk 2077"
+                            AutomationProperties.Name="Game Name" />
+
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox
+                                x:Name="ManualPathBox"
+                                Grid.Column="0"
+                                Header="Executable Path (.exe)"
+                                PlaceholderText="Select or paste a verified local .exe path..."
+                                AutomationProperties.Name="Executable or folder path" />
+                            <Button
+                                x:Name="ManualBrowseButton"
+                                Grid.Column="1"
+                                Content="Browse..."
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                VerticalAlignment="Bottom"
+                                Click="OnBrowseManualPathClick"
+                                AutomationProperties.Name="Browse for executable or folder" />
+                        </Grid>
+
+                        <ComboBox
+                            x:Name="ManualLauncherCombo"
+                            Header="Launcher / Platform"
+                            Width="280"
+                            SelectedIndex="0"
+                            AutomationProperties.Name="Launcher platform">
+                            <ComboBoxItem Content="Manual" />
+                            <ComboBoxItem Content="Steam" />
+                            <ComboBoxItem Content="Epic Games" />
+                            <ComboBoxItem Content="GOG" />
+                        </ComboBox>
+                    </StackPanel>
+
+                    <controls:InfoCalloutBanner
+                        Tone="Healthy"
+                        Title="Privacy &amp; Anti-Cheat Safety"
+                        Message="T-Rex GamePilot never requests launcher credentials, never bypasses DRM, never injects into game processes, and never reads protected game memory." />
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button
+                            x:Name="SubmitAddGameButton"
+                            Content="Add to Library"
+                            Style="{StaticResource PrimaryActionButtonStyle}"
+                            Click="OnSubmitAddGameClick"
+                            AutomationProperties.Name="Add game to local library" />
+                        <Button
+                            Content="Cancel"
+                            Style="{StaticResource SecondaryActionButtonStyle}"
+                            Click="OnBackToLibraryClick" />
+                    </StackPanel>
+                </StackPanel>
+            </controls:SurfaceCard>
+        </StackPanel>
+
+        <!-- 3. GAME DETAILS & EXECUTABLE MAPPINGS (Board 05 7.3) -->
+        <StackPanel x:Name="GameDetailsSection" Spacing="14" Visibility="Collapsed">
+            <StackPanel x:Name="GameDetailHost" Spacing="12" />
+        </StackPanel>
+
+        <!-- 4. LIBRARY FOLDERS & DISCOVERY DIAGNOSTICS -->
+        <StackPanel x:Name="FoldersSection" Spacing="14" Visibility="Collapsed">
+            <controls:SurfaceCard
+                Title="User-Configurable Library Folders"
+                Subtitle="Add extra Steam library roots, Epic manifest folders or GOG install folders (saved locally in SQLite)"
+                IconGlyph="&#xE8B7;">
+                <StackPanel Spacing="12">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="170" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <ComboBox
+                            x:Name="FolderLauncherCombo"
+                            Grid.Column="0"
+                            SelectedIndex="0"
+                            HorizontalAlignment="Stretch"
+                            AutomationProperties.Name="Launcher folder type">
+                            <ComboBoxItem Content="Steam Library" />
+                            <ComboBoxItem Content="Epic Manifests" />
+                            <ComboBoxItem Content="GOG Library" />
+                        </ComboBox>
+
+                        <TextBox
+                            x:Name="CustomFolderPathBox"
+                            Grid.Column="1"
+                            PlaceholderText="e.g., D:\SteamLibrary or D:\GOG Games"
+                            AutomationProperties.Name="Custom library folder path" />
+
+                        <Button
+                            Grid.Column="2"
+                            Content="Browse..."
+                            Style="{StaticResource SecondaryActionButtonStyle}"
+                            Click="OnBrowseCustomFolderClick"
+                            AutomationProperties.Name="Browse for custom library folder" />
+
+                        <Button
+                            Grid.Column="3"
+                            Content="Add Folder"
+                            Style="{StaticResource PrimaryActionButtonStyle}"
+                            Click="OnAddCustomFolderClick"
+                            AutomationProperties.Name="Save custom library folder" />
+                    </Grid>
+
+                    <StackPanel x:Name="CustomFoldersListHost" Spacing="8" />
+                </StackPanel>
+            </controls:SurfaceCard>
+
+            <controls:SurfaceCard
+                x:Name="ScanDiagnosticsCard"
+                Title="Latest Discovery Scan Report &amp; Notices"
+                Subtitle="Permission errors, missing folders, malformed manifests and duplicate resolutions"
+                IconGlyph="&#xE95E;">
+                <StackPanel x:Name="ScanIssuesHost" Spacing="8" />
+            </controls:SurfaceCard>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

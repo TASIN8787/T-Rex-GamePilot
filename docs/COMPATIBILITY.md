@@ -1,0 +1,40 @@
+# Compatibility Matrix (Phase 14 Release Candidate Verified)
+
+Record **only** configurations actually tested. Any untested hardware, OS build, clean-VM environment, or external companion tool combination is explicitly labelled **Untested**, never Supported. Automated unit/integration tests using simulated hardware or fakes are noted separately and are **not** counted as physical hardware verification.
+
+## Tested Hardware, OS & Packaging Matrix
+
+| Component | Model / Version | OS | App Version | Test Date | Result | Verified Evidence & Limitations |
+|---|---|---|---|---|---|---|
+| **Windows OS** | Windows 11 Pro `10.0.26300` (x64) | Windows 11 | `1.0.0-rc.1` | 2026-12-24 | **Verified (Phases 01–14)** | Unpackaged self-contained WinUI 3 (`WindowsAppSDK 2.7.2`, `.NET 10`, `MicaAlt`), SQLite WAL v5, standard-user (`asInvoker`), native Win32 system tray, `AppNotificationManager` desktop toasts, `HKCU\...\Run` opt-in startup. |
+| **Release Packaging & Lifecycle** | Self-contained `win-x64` ZIP (`69.82 MB`, `Install-TRexGamePilot.ps1` / `Uninstall-TRexGamePilot.ps1`) | Windows 11 Pro `26300` | `1.0.0-rc.1` | 2026-12-24 | **Verified (Isolated Clean Profile on Dev Host)** | Verified SHA-256 checksum, extract, standard-user clean install, first launch on isolated `--data-dir` profile (`v1.0.0-rc.1`, `42` live sensors, `0` unnamed UIA controls, clean exit code `0`), in-place upgrade preserving SQLite DB, broken-update rejection/rollback, running-instance guard, data-preserving uninstall, and `-RemoveUserData` cleanup. **Unsigned (`NotSigned`)**. |
+| **CPU (Intel Mobile)** | 11th Gen Intel Core i7-1185G7 @ 3.00GHz (4C/8T) | Windows 11 Pro `26300` | `0.1.0-dev` | 2026-12-24 | **Verified (Partial Standard-User Telemetry)** | `LibreHardwareMonitorLib 0.9.6`: package/per-core load & power valid; MSR temps/clocks honestly show `—` (`Unavailable`) without admin elevation or kernel drivers. |
+| **GPU (Intel Integrated)** | Intel Iris Xe Graphics (Driver `32.0.101.7088`) | Windows 11 Pro `26300` | `0.1.0-dev` | 2026-12-24 | **Verified (Read-Only Telemetry)** | `LibreHardwareMonitorLib 0.9.6`: D3D 3D load, shared VRAM (`MB`/`GB`), core clock (`MHz`) valid; iGPU die temp & fan honestly `Unavailable`. |
+| **Memory (RAM)** | 32 GB physical RAM (`31.4 GB` usable) | Windows 11 Pro `26300` | `0.1.0-dev` | 2026-12-24 | **Verified (Read-Only Telemetry)** | Used/available GB & load % displayed live in Overview ring gauge, Hardware Memory tab, and Performance sparkline. |
+| **Motherboard** | Dell `054CCV` (Latitude 5420) | Windows 11 Pro `26300` | `0.1.0-dev` | 2026-12-24 | **Verified (Identity Only)** | Board identity discovered; 0 OEM EC sensors accessible in standard-user mode (displayed honestly in Motherboard & Sensor Compatibility). |
+| **Network** | Physical `Wi-Fi` & `Ethernet` adapters | Windows 11 Pro `26300` | `0.1.0-dev` | 2026-12-24 | **Verified (Zero-WMI BCL Telemetry)** | Native `WindowsNetworkTelemetryProvider` (`System.Net.NetworkInformation`, LHM `IsNetworkEnabled = false`) reports live Mbps throughput while filtering WFP/QoS/vEthernet pseudo-adapters. |
+| **Storage** | Fixed OS volume `C:` (`475.8 GB` NTFS) | Windows 11 Pro `26300` | `0.1.0-dev` | 2026-12-24 | **Verified (OS Capacity) / Unavailable (S.M.A.R.T.)** | Standard-user `WindowsDriveInfoStorageProvider` reports live used/free GB & % in Overview capacity bar; low-level S.M.A.R.T. temp/wear honestly `Unavailable`. |
+| **Cooling / Fans** | Laptop OEM Embedded Controller | Windows 11 Pro `26300` | `0.1.0-dev` | 2026-12-24 | **Verified (Read-Only / No Direct Control)** | 0 exposed fan RPM channels; Cooling & Sensor Compatibility honestly report `No supported sensor data found` with BIOS/VBIOS fail-safe fallback. |
+| **Viewports & Accessibility** | `1024×680`, `1280×720`, `1440×900` (100% DPI), collapsed sidebar, `ReducedMotion` | Windows 11 Pro `26300` | `0.1.0-dev` | 2026-12-24 | **Verified (Release x64 Live UIA)** | Visually verified via live screenshots across all key routes; **0 interactive controls missing accessible Name**; WCAG 2.1 AA muted text (`#8D96A8`) & primary button (`#335CE6`) contrast verified. |
+
+## Untested Hardware, OS & Live External Tool Matrix (Explicitly Not Claimed Supported)
+
+| Component / Scenario | Status | Notes / Automated Simulation Coverage |
+|---|---|---|
+| **NVIDIA Discrete GPUs** (GeForce RTX / GTX) | **Untested (Physical Hardware)** | Multi-GPU discrete selection & sensor isolation verified in unit tests (`Phase13HardeningTests.MultiGpuProjection_SelectsDiscreteGpuAndNeverMixesSensorsAcrossGpus`), not yet tested on physical NVIDIA hardware. |
+| **AMD Discrete GPUs & Ryzen CPUs** | **Untested (Physical Hardware)** | Not yet tested on physical AMD hardware. |
+| **Physical Multi-GPU / Optimus / MUX Laptops** | **Untested (Physical Hardware)** | Covered by unit tests (`Phase13HardeningTests`); physical hardware test pending. |
+| **Desktop Motherboards with SuperIO / Exposed Fan RPM** | **Untested (Physical Hardware)** | Read-only fan projection covered by unit tests (`HardwareProjectionTests`, `IntegrationsRgbCoolingTests`); physical desktop board pending. |
+| **Windows 11 22H2 / 23H2 / 24H2 (Older Builds)** | **Untested** | Tested only on Windows 11 Pro build `26300`. |
+| **Windows 10 (x64)** | **Untested** | Solid dark fallback (`#12151B`) exists when `MicaController.IsSupported()` is `false`, but Windows 10 has not been run-tested. |
+| **High-DPI Display Scaling (`125%`, `150%`, `200%`) & Windows High Contrast Themes** | **Untested (Live Monitor)** | Dynamic layout and `ScrollViewer` guards added; live multi-DPI monitor verification and dedicated Light/High-Contrast `ThemeDictionaries` remain untested/unimplemented. |
+| **Live External `OpenRGB` SDK Server (Physical RGB Hardware)** | **Untested (Physical Hardware)** | Clean-room loopback-only TCP protocol parser/writer, conflict detector, and restore flow verified against simulated loopback test server (`IntegrationsRgbCoolingTests`, `Phase13HardeningTests`). |
+| **Live External `FanControl` Companion App** | **Untested (Installed Binary)** | Absent-state handling, safe local fixed-drive validation, and UNC/symlink rejection verified via automated tests (`IntegrationsRgbCoolingTests`, `Phase13HardeningTests`). |
+| **Live External `HWiNFO64` Shared Memory (`SM2`)** | **Untested (Running HWiNFO64)** | Binary SM2 header/bounds parser, composite fallback, and duplicate suppression verified via unit tests (`HardeningAndOptimizationTests`, `Phase13HardeningTests`). |
+| **Live External `Intel PresentMon` (`API2` Stream)** | **Untested (Running PresentMon)** | Pure managed PE export parser (`PEReader`), SCM service status check, cache TTL, and `IPresentMonStreamClient` seam verified via unit tests (`HardeningAndOptimizationTests`, `Phase13HardeningTests`). |
+| **Separate Clean Windows 11 VM / Windows Sandbox (Zero Pre-Installed Runtimes)** | **Untested (Separate Machine / VM)** | Verified in an isolated install folder + isolated `--data-dir` clean profile on the development workstation (`WindowsSandbox.exe` is not enabled on this host). Separate clean-VM test without `.NET 10` / `Windows App Runtime` installed is pending before `v1.0.0` GA. |
+| **Code-Signed SmartScreen Reputation & Microsoft Store Submission** | **Untested / Not Signed** | `v1.0.0-rc.1` binaries are **unsigned (`NotSigned`)**; no Authenticode or Trusted Signing certificate is configured. |
+
+## Reference Machine Sensor & Runtime Summary (Dell Latitude 5420, Standard User)
+- **Active Providers:** `CompositeHardwareTelemetryProvider` (`LibreHardwareMonitorLib 0.9.6` with `IsNetworkEnabled = false` + native `WindowsNetworkTelemetryProvider` + passive `HwInfoSharedMemoryReader`) + `WindowsDriveInfoStorageProvider`.
+- **Live Sensor Snapshot (`0.1.0-dev` Release x64):** `42` valid physical sensors + `1` fixed OS volume (`C:`) reporting live across `6` physical devices (`5` LHM + `1` active NIC), `15` sensors honestly marked `Unavailable` (CPU MSR temps/clocks, locked Dell OEM EC), `0` fabricated readings, `0` kernel driver installations, `0` elevation prompts.

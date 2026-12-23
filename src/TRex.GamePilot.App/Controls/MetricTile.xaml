@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TRex.GamePilot.App.Controls.MetricTile"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:TRex.GamePilot.App.Controls">
+    <Border
+        Background="{StaticResource SurfaceElevatedBrush}"
+        BorderBrush="{StaticResource BorderSubtleBrush}"
+        BorderThickness="1"
+        CornerRadius="{StaticResource RadiusCard}"
+        Padding="14,12">
+        <Grid RowSpacing="6">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Top Row: Icon + Metric Category + Optional Exception Status Chip -->
+            <Grid Grid.Row="0" ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Border
+                    Grid.Column="0"
+                    Width="28"
+                    Height="28"
+                    CornerRadius="6"
+                    Background="{StaticResource SurfaceCardBrush}"
+                    BorderBrush="{StaticResource BorderMutedBrush}"
+                    BorderThickness="1">
+                    <FontIcon
+                        x:Name="TileIcon"
+                        FontFamily="{StaticResource AppIconFontFamily}"
+                        FontSize="13"
+                        Foreground="{StaticResource TextSecondaryBrush}"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center" />
+                </Border>
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                    <TextBlock x:Name="TitleText" Style="{StaticResource CardTitleTextStyle}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock
+                        x:Name="DeviceSubtitleText"
+                        Style="{StaticResource CaptionTextStyle}"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+
+                <controls:StatusChip
+                    x:Name="AvailabilityChip"
+                    Grid.Column="2"
+                    Tone="Neutral"
+                    Text="" />
+            </Grid>
+
+            <!-- Standard Primary Value Row (used in Sparkline & CapacityBar modes) -->
+            <StackPanel
+                x:Name="StandardValueRow"
+                Grid.Row="1"
+                Orientation="Horizontal"
+                Spacing="6"
+                VerticalAlignment="Bottom"
+                Margin="0,2,0,0">
+                <TextBlock x:Name="PrimaryValueText" Style="{StaticResource MetricValueTextStyle}" Text="—" />
+                <TextBlock
+                    x:Name="SecondaryValueText"
+                    Style="{StaticResource BodyTextStyle}"
+                    VerticalAlignment="Bottom"
+                    Margin="0,0,0,5" />
+            </StackPanel>
+
+            <!-- Ring Gauge Mode (Memory: circular arc + value side-by-side, matching standard height) -->
+            <Grid
+                x:Name="RingGaugeContainer"
+                Grid.Row="1"
+                Grid.RowSpan="2"
+                Height="76"
+                ColumnSpacing="14"
+                Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Grid Grid.Column="0" Width="56" Height="56" VerticalAlignment="Center">
+                    <Ellipse
+                        Width="52"
+                        Height="52"
+                        Stroke="#1AFFFFFF"
+                        StrokeThickness="5"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center" />
+                    <Canvas Width="56" Height="56">
+                        <Path
+                            x:Name="RingArcPath"
+                            StrokeThickness="5"
+                            StrokeStartLineCap="Round"
+                            StrokeEndLineCap="Round" />
+                    </Canvas>
+                    <TextBlock
+                        x:Name="RingPercentText"
+                        Style="{StaticResource TabularValueTextStyle}"
+                        FontSize="12"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Text="—" />
+                </Grid>
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Bottom">
+                        <TextBlock x:Name="RingPrimaryValueText" Style="{StaticResource MetricValueTextStyle}" FontSize="24" Text="—" />
+                        <TextBlock
+                            x:Name="RingUnitText"
+                            Style="{StaticResource BodyTextStyle}"
+                            VerticalAlignment="Bottom"
+                            Margin="0,0,0,3" />
+                    </StackPanel>
+                    <TextBlock
+                        x:Name="RingSubLabelText"
+                        Style="{StaticResource CaptionTextStyle}"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Live Scrolling Area-Sparkline Strip (Sparkline mode) -->
+            <Border
+                x:Name="SparklineContainer"
+                Grid.Row="2"
+                Height="34"
+                Background="#FF141820"
+                BorderBrush="{StaticResource BorderMutedBrush}"
+                BorderThickness="1"
+                CornerRadius="6">
+                <Grid>
+                    <Line
+                        x:Name="BaselineGuide"
+                        X1="6"
+                        X2="220"
+                        Y1="17"
+                        Y2="17"
+                        Stroke="#16FFFFFF"
+                        StrokeThickness="1"
+                        StrokeDashArray="3,3"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Stretch" />
+
+                    <Canvas
+                        x:Name="SparkCanvas"
+                        SizeChanged="OnSparkCanvasSizeChanged">
+                        <Path x:Name="SparkAreaPath" />
+                        <Path
+                            x:Name="SparkLinePath"
+                            StrokeThickness="1.75"
+                            StrokeLineJoin="Round"
+                            StrokeStartLineCap="Round"
+                            StrokeEndLineCap="Round" />
+                        <Ellipse
+                            x:Name="SparkLiveDot"
+                            Width="5"
+                            Height="5"
+                            Stroke="#FF141820"
+                            StrokeThickness="1"
+                            Visibility="Collapsed" />
+                    </Canvas>
+
+                    <Border
+                        x:Name="TrendHintPill"
+                        Background="#CC141820"
+                        CornerRadius="3"
+                        Padding="4,1"
+                        Margin="4,2,4,2"
+                        VerticalAlignment="Top"
+                        HorizontalAlignment="Left"
+                        IsHitTestVisible="False">
+                        <TextBlock
+                            x:Name="TrendHintText"
+                            Style="{StaticResource CaptionTextStyle}"
+                            FontSize="10"
+                            TextTrimming="CharacterEllipsis"
+                            Text="" />
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- Horizontal Capacity Progress Bar (Storage mode) -->
+            <Grid
+                x:Name="CapacityBarContainer"
+                Grid.Row="2"
+                Height="34"
+                RowSpacing="5"
+                VerticalAlignment="Center"
+                Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                        x:Name="CapacityCaptionText"
+                        Grid.Column="0"
+                        Style="{StaticResource CaptionTextStyle}"
+                        FontSize="11"
+                        TextTrimming="CharacterEllipsis" />
+                    <TextBlock
+                        x:Name="CapacityPercentText"
+                        Grid.Column="1"
+                        Style="{StaticResource TabularValueTextStyle}"
+                        FontSize="11" />
+                </Grid>
+
+                <Border
+                    x:Name="CapacityTrackBorder"
+                    Grid.Row="1"
+                    Height="7"
+                    CornerRadius="3.5"
+                    Background="#1AFFFFFF"
+                    SizeChanged="OnCapacityTrackSizeChanged">
+                    <Border
+                        x:Name="CapacityFillBar"
+                        Height="7"
+                        CornerRadius="3.5"
+                        HorizontalAlignment="Left"
+                        Width="0" />
+                </Border>
+            </Grid>
+
+            <!-- Secondary Technical Metadata Footer -->
+            <TextBlock
+                x:Name="FooterText"
+                Grid.Row="4"
+                Style="{StaticResource CaptionTextStyle}"
+                TextTrimming="CharacterEllipsis" />
+        </Grid>
+    </Border>
+</UserControl>

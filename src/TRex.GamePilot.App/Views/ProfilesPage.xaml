@@ -1,0 +1,302 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TRex.GamePilot.App.Views.ProfilesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:TRex.GamePilot.App.Controls">
+
+    <StackPanel Spacing="12">
+        <!-- Row 1: Sub-Navigation -->
+        <controls:PageSubNavBar x:Name="SubNavBar" />
+
+        <!-- Row 2: Live Profile Engine Toolbar -->
+        <Border
+            Background="{StaticResource SurfaceCardBrush}"
+            BorderBrush="{StaticResource BorderSubtleBrush}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource RadiusMedium}"
+            Padding="12,8">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <controls:StatusChip x:Name="ProfilesChip" />
+                    <TextBlock
+                        x:Name="ActiveStatusSummaryText"
+                        Style="{StaticResource CaptionTextStyle}"
+                        Foreground="{StaticResource TextSecondaryBrush}"
+                        VerticalAlignment="Center"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button
+                        x:Name="DeactivateActiveButton"
+                        Content="Deactivate &amp; Restore"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        Click="OnDeactivateActiveClick"
+                        Visibility="Collapsed"
+                        AutomationProperties.Name="Deactivate active profile and restore settings" />
+                    <Button
+                        x:Name="CreateProfileToolbarButton"
+                        Content="+ Create Profile"
+                        Style="{StaticResource PrimaryActionButtonStyle}"
+                        Click="OnCreateProfileClick"
+                        AutomationProperties.Name="Create a new game profile" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Startup Crash Recovery Banner (visible whenever unfinished SQLite journal entries exist) -->
+        <Border
+            x:Name="StartupRecoveryBorder"
+            Background="{StaticResource StatusWarningBgBrush}"
+            BorderBrush="{StaticResource StatusWarningBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource RadiusMedium}"
+            Padding="14,12"
+            Visibility="Collapsed">
+            <StackPanel x:Name="StartupRecoveryHost" Spacing="8" />
+        </Border>
+
+        <controls:InfoCalloutBanner x:Name="ProfilesBanner" Tone="Info" />
+
+        <!-- 1. PROFILES OVERVIEW (Board 05 7.4) -->
+        <StackPanel x:Name="OverviewSection" Spacing="12">
+            <controls:InfoCalloutBanner
+                x:Name="ActiveProfileCallout"
+                Tone="Healthy"
+                Visibility="Collapsed" />
+            <StackPanel x:Name="ProfilesListHost" Spacing="10" />
+        </StackPanel>
+
+        <!-- 2. PROFILE EDITOR (Board 05 7.5) -->
+        <StackPanel x:Name="EditorSection" Spacing="12" Visibility="Collapsed">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left Column: Info, Monitoring, Notifications, Linked Games -->
+                <StackPanel Grid.Column="0" Spacing="12">
+                    <controls:SurfaceCard Title="Profile Info" Subtitle="Baseline identity and enable state" IconGlyph="&#xE77B;">
+                        <StackPanel Spacing="9">
+                            <TextBox
+                                x:Name="EditorNameBox"
+                                Header="Profile Name"
+                                PlaceholderText="e.g., Competitive FPS (1.0s Balanced)"
+                                AutomationProperties.Name="Profile Name" />
+                            <TextBox
+                                x:Name="EditorSummaryBox"
+                                Header="Description"
+                                PlaceholderText="Short description of what this profile tracks or configures"
+                                AutomationProperties.Name="Profile Description" />
+                            <ToggleSwitch
+                                x:Name="EditorEnabledToggle"
+                                Header="Profile Enabled"
+                                IsOn="True"
+                                AutomationProperties.Name="Profile Enabled" />
+                        </StackPanel>
+                    </controls:SurfaceCard>
+
+                    <controls:SurfaceCard Title="Monitoring &amp; Metrics Selection" Subtitle="Sampling cadence and tracked sensor groups" IconGlyph="&#xE950;">
+                        <StackPanel Spacing="8">
+                            <ComboBox
+                                x:Name="EditorPresetCombo"
+                                Header="Hardware Sampling Preset"
+                                HorizontalAlignment="Stretch"
+                                SelectedIndex="0"
+                                AutomationProperties.Name="Profile hardware sampling preset">
+                                <ComboBoxItem Content="Low Resource (2.0s — Recommended Default)" />
+                                <ComboBoxItem Content="Balanced (1.0s)" />
+                                <ComboBoxItem Content="Detailed (0.5s)" />
+                            </ComboBox>
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Spacing="4">
+                                    <CheckBox x:Name="MetricCpuCheck" Content="CPU Telemetry" IsChecked="True" />
+                                    <CheckBox x:Name="MetricGpuCheck" Content="GPU Telemetry" IsChecked="True" />
+                                    <CheckBox x:Name="MetricMemoryCheck" Content="Memory (RAM)" IsChecked="True" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <CheckBox x:Name="MetricStorageCheck" Content="Storage Capacity" IsChecked="True" />
+                                    <CheckBox x:Name="MetricTempCheck" Content="Temperatures" IsChecked="True" />
+                                    <CheckBox x:Name="MetricFansCheck" Content="Fan Speeds (Read-Only)" IsChecked="False" />
+                                </StackPanel>
+                            </Grid>
+                            <CheckBox x:Name="EditorAutoRecordCheck" Content="Automatically record gaming session when this profile activates" />
+                        </StackPanel>
+                    </controls:SurfaceCard>
+
+                    <controls:SurfaceCard Title="Notification Preferences" Subtitle="Per-profile alert thresholds and quiet mode" IconGlyph="&#xEA8F;">
+                        <StackPanel Spacing="6">
+                            <CheckBox x:Name="NotifyThermalCheck" Content="Alert when CPU/GPU temperature exceeds threshold" IsChecked="True" />
+                            <CheckBox x:Name="NotifyMemoryCheck" Content="Memory pressure warning" IsChecked="True" />
+                            <CheckBox x:Name="NotifySuppressCheck" Content="Suppress non-critical notifications while game is active" />
+                        </StackPanel>
+                    </controls:SurfaceCard>
+
+                    <controls:SurfaceCard Title="Linked Games" Subtitle="Games that automatically activate this profile when launched" IconGlyph="&#xE7FC;">
+                        <StackPanel x:Name="EditorLinkedGamesHost" Spacing="6" />
+                    </controls:SurfaceCard>
+                </StackPanel>
+
+                <!-- Right Column: Power Plan, Companion Apps, Background Allowlist, Action Preview -->
+                <StackPanel Grid.Column="1" Spacing="12">
+                    <controls:SurfaceCard Title="Windows Power Plan (Explicit Approval Required)" Subtitle="Uses documented powrprof.dll API on existing Windows schemes only" IconGlyph="&#xE945;">
+                        <StackPanel Spacing="8">
+                            <TextBlock
+                                x:Name="PowerPlanCapabilityText"
+                                Style="{StaticResource CaptionTextStyle}"
+                                TextWrapping="Wrap" />
+                            <ComboBox
+                                x:Name="EditorPowerPlanCombo"
+                                Header="Target Existing Windows Power Plan"
+                                HorizontalAlignment="Stretch"
+                                AutomationProperties.Name="Target Windows Power Plan" />
+                            <CheckBox
+                                x:Name="EditorPowerPlanApprovedCheck"
+                                Content="I explicitly approve switching to the selected existing Windows power plan and recording my original plan in the restoration journal" />
+                        </StackPanel>
+                    </controls:SurfaceCard>
+
+                    <controls:SurfaceCard Title="Companion Applications" Subtitle="Launch verified local user executables (never remote scripts)" IconGlyph="&#xEA86;">
+                        <StackPanel Spacing="8">
+                            <StackPanel x:Name="EditorCompanionsHost" Spacing="6" />
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox
+                                    x:Name="NewCompanionPathBox"
+                                    Grid.Column="0"
+                                    PlaceholderText="Select verified local companion .exe..."
+                                    AutomationProperties.Name="Companion executable path" />
+                                <Button
+                                    Grid.Column="1"
+                                    Content="Browse..."
+                                    Style="{StaticResource SecondaryActionButtonStyle}"
+                                    Click="OnBrowseCompanionExeClick" />
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <CheckBox x:Name="NewCompanionCloseCheck" Content="Graceful close on exit" />
+                                <CheckBox x:Name="NewCompanionApproveCheck" Content="Approve launch" IsChecked="True" />
+                                <Button
+                                    Content="Add App"
+                                    Style="{StaticResource SecondaryActionButtonStyle}"
+                                    Click="OnAddCompanionAppClick" />
+                            </StackPanel>
+                        </StackPanel>
+                    </controls:SurfaceCard>
+
+                    <controls:SurfaceCard Title="Background Process Rules (Allowlist Only)" Subtitle="Permanent denylist blocks Windows, Defender, security, anti-cheat &amp; drivers" IconGlyph="&#xE838;">
+                        <StackPanel Spacing="8">
+                            <StackPanel x:Name="EditorBackgroundRulesHost" Spacing="6" />
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="165" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox
+                                    x:Name="NewBgProcessBox"
+                                    Grid.Column="0"
+                                    PlaceholderText="Eligible user app (e.g., Discord.exe)"
+                                    AutomationProperties.Name="Allowlisted background process name" />
+                                <ComboBox
+                                    x:Name="NewBgModeCombo"
+                                    Grid.Column="1"
+                                    SelectedIndex="0"
+                                    HorizontalAlignment="Stretch"
+                                    AutomationProperties.Name="Background rule mode">
+                                    <ComboBoxItem Content="Notify Only (Safe)" />
+                                    <ComboBoxItem Content="Graceful Close + Relaunch" />
+                                </ComboBox>
+                            </Grid>
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox
+                                    x:Name="NewBgExePathBox"
+                                    Grid.Column="0"
+                                    PlaceholderText="Optional verified .exe path (required for Relaunch)"
+                                    AutomationProperties.Name="Background rule executable path for relaunch" />
+                                <Button
+                                    Grid.Column="1"
+                                    Content="Browse..."
+                                    Style="{StaticResource OutlineActionButtonStyle}"
+                                    Click="OnBrowseBgRuleExeClick" />
+                                <Button
+                                    Grid.Column="2"
+                                    Content="Add Rule"
+                                    Style="{StaticResource SecondaryActionButtonStyle}"
+                                    Click="OnAddBackgroundRuleClick" />
+                            </Grid>
+                            <controls:InfoCalloutBanner
+                                Tone="Warning"
+                                Title="Protected Process Guardrail"
+                                Message="Essential Windows processes, drivers, Defender/antivirus, anti-cheat and unknown processes are permanently blocked. GamePilot never calls forcible Process.Kill()." />
+                        </StackPanel>
+                    </controls:SurfaceCard>
+
+                    <controls:SurfaceCard Title="Exact Action Preview" Subtitle="Verify what will execute and how each action restores" IconGlyph="&#xE95E;">
+                        <StackPanel x:Name="EditorPreviewHost" Spacing="6" />
+                    </controls:SurfaceCard>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button
+                            x:Name="SaveProfileButton"
+                            Content="Save Profile"
+                            Style="{StaticResource PrimaryActionButtonStyle}"
+                            Click="OnSaveProfileClick"
+                            AutomationProperties.Name="Save profile to SQLite" />
+                        <Button
+                            x:Name="SaveAndActivateButton"
+                            Content="Save &amp; Activate"
+                            Style="{StaticResource SecondaryActionButtonStyle}"
+                            Click="OnSaveAndActivateClick"
+                            AutomationProperties.Name="Save and activate profile now" />
+                        <Button
+                            Content="Back to Profiles"
+                            Style="{StaticResource OutlineActionButtonStyle}"
+                            Click="OnBackToOverviewClick" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+
+        <!-- 3. RESTORATION HISTORY & SAFETY LOG (Board 05 7.6) -->
+        <StackPanel x:Name="HistorySection" Spacing="12" Visibility="Collapsed">
+            <controls:SurfaceCard
+                Title="Profile Restoration Journal"
+                Subtitle="Durable SQLite WAL log of every original value, applied action, and restoration outcome"
+                IconGlyph="&#xE81C;">
+                <StackPanel x:Name="RestorationListHost" Spacing="8" />
+            </controls:SurfaceCard>
+
+            <controls:InfoCalloutBanner
+                Tone="Info"
+                Title="Honest Recovery Guarantee"
+                Message="Every user-approved system setting change records its original value in SQLite WAL before applying, restores automatically on clean exit, and triggers a startup recovery prompt if interrupted. Automatic rollback cannot be guaranteed after sudden power loss until the next app launch." />
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button
+                    x:Name="RestoreAllNowButton"
+                    Content="Restore All Tracked Settings Now"
+                    Style="{StaticResource PrimaryActionButtonStyle}"
+                    Click="OnRestoreAllNowClick"
+                    AutomationProperties.Name="Restore all tracked profile settings now" />
+            </StackPanel>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

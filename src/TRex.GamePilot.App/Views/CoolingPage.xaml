@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TRex.GamePilot.App.Views.CoolingPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:TRex.GamePilot.App.Controls">
+
+    <StackPanel Spacing="14">
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <controls:PageSubNavBar x:Name="SubNavBar" Grid.Column="0" />
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <controls:StatusChip x:Name="CoolingStatusChip" />
+                <Button
+                    x:Name="OpenProfilesButton"
+                    Content="Game Profiles..."
+                    Style="{StaticResource OutlineActionButtonStyle}"
+                    AutomationProperties.Name="Navigate to Game Profiles"
+                    Click="OnOpenProfilesClick" />
+            </StackPanel>
+        </Grid>
+
+        <controls:InfoCalloutBanner
+            x:Name="CapabilityBanner"
+            Tone="Warning" />
+
+        <!-- 1. COOLING OVERVIEW (Board 03: Presets, Fan Cards, BIOS Fail-Safe & Handoff) -->
+        <StackPanel x:Name="OverviewSection" Spacing="14">
+            <controls:SurfaceCard Title="Cooling Presets (Preview &amp; Capability Gate)" Subtitle="Preview reference curves locally; direct writes activate only when a verified provider confirms support" IconGlyph="&#xE9CA;">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button
+                        x:Name="QuietPresetButton"
+                        Content="Preview Quiet"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        AutomationProperties.Name="Preview Quiet Cooling Curve"
+                        Click="OnPreviewQuietClick" />
+                    <Button
+                        x:Name="BalancedPresetButton"
+                        Content="Preview Balanced"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        AutomationProperties.Name="Preview Balanced Cooling Curve"
+                        Click="OnPreviewBalancedClick" />
+                    <Button
+                        x:Name="PerformancePresetButton"
+                        Content="Preview Performance"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        AutomationProperties.Name="Preview Performance Cooling Curve"
+                        Click="OnPreviewPerformanceClick" />
+                    <Button
+                        x:Name="OpenCurveEditorButton"
+                        Content="Curve Editor"
+                        Style="{StaticResource OutlineActionButtonStyle}"
+                        AutomationProperties.Name="Open Fan-Curve Editor"
+                        Click="OnOpenCurveTabClick" />
+                </StackPanel>
+            </controls:SurfaceCard>
+
+            <controls:SurfaceCard Title="Detected Fan Channels (Read-Only Telemetry)" Subtitle="Fan RPM monitoring is separated from fan-speed control" IconGlyph="&#xE9CA;">
+                <Grid x:Name="FansHost" />
+            </controls:SurfaceCard>
+
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <controls:SurfaceCard Grid.Column="0" Title="Safety &amp; Fail-Safe Configuration" IconGlyph="&#xE838;">
+                    <StackPanel Spacing="10">
+                        <controls:InfoCalloutBanner
+                            Tone="Healthy"
+                            Title="Fail-Safe Mode: BIOS Fallback"
+                            Message="If GamePilot or an optional companion controller disconnects, hardware immediately remains under motherboard BIOS / VBIOS thermal curves." />
+                        <controls:InfoCalloutBanner
+                            Tone="Warning"
+                            Title="Thermal Safety Policy"
+                            Message="T-Rex GamePilot never ships proprietary kernel fan drivers or overrides hardware thermal shutdown protections." />
+                    </StackPanel>
+                </controls:SurfaceCard>
+
+                <controls:SurfaceCard Grid.Column="1" Title="FanControl Companion Hand-Off" IconGlyph="&#xEA86;">
+                    <StackPanel Spacing="10">
+                        <TextBlock
+                            x:Name="FanControlHandoffText"
+                            Text="Checking local FanControl installation..."
+                            Style="{StaticResource BodyTextStyle}"
+                            TextWrapping="Wrap" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button
+                                x:Name="OpenFanControlButton"
+                                Content="Open FanControl"
+                                Style="{StaticResource PrimaryActionButtonStyle}"
+                                IsEnabled="False"
+                                AutomationProperties.Name="Open Installed FanControl Companion Application"
+                                Click="OnOpenFanControlClick" />
+                            <Button
+                                x:Name="FanControlDocsButton"
+                                Content="Get FanControl"
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                AutomationProperties.Name="Open Official FanControl Website"
+                                Click="OnOpenFanControlDocsClick" />
+                            <Button
+                                x:Name="ViewIntegrationsButton"
+                                Content="Integrations"
+                                Style="{StaticResource OutlineActionButtonStyle}"
+                                AutomationProperties.Name="View Optional Integrations Catalogue"
+                                Click="OnOpenIntegrationsClick" />
+                        </StackPanel>
+                    </StackPanel>
+                </controls:SurfaceCard>
+            </Grid>
+        </StackPanel>
+
+        <!-- 2. FAN-CURVE EDITOR (Board 03 5.8 Layout — Capability-Gated Preview/Apply/Restore) -->
+        <StackPanel x:Name="CurveEditorSection" Spacing="14" Visibility="Collapsed">
+            <controls:InfoCalloutBanner x:Name="CurvePreviewBanner" Tone="Info" />
+
+            <Grid ColumnSpacing="14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <controls:TelemetryChartFrame
+                    x:Name="FanCurveChart"
+                    Grid.Column="0" />
+
+                <controls:SurfaceCard Grid.Column="1" Title="Curve Parameters" Subtitle="Preview, explicit approval &amp; BIOS fallback" IconGlyph="&#xE713;">
+                    <StackPanel Spacing="10">
+                        <controls:SensorRow x:Name="MinSpeedRow" Label="Minimum Speed" IconGlyph="&#xE9CA;" />
+                        <controls:SensorRow x:Name="TargetTempRow" Label="Target Temperature" IconGlyph="&#xE9CA;" />
+                        <controls:SensorRow x:Name="MaxSpeedRow" Label="Max Speed Threshold" IconGlyph="&#xE9CA;" />
+                        <controls:SensorRow x:Name="HysteresisRow" Label="Hysteresis" IconGlyph="&#xE916;" />
+                        <controls:SensorRow x:Name="ResponseRow" Label="Response Time" IconGlyph="&#xE916;" />
+
+                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
+                            <Button
+                                x:Name="ApplyCurveButton"
+                                Content="Apply Curve"
+                                Style="{StaticResource PrimaryActionButtonStyle}"
+                                IsEnabled="False"
+                                AutomationProperties.Name="Apply Previewed Cooling Curve with Explicit Approval"
+                                Click="OnApplyCurveClick" />
+                            <Button
+                                x:Name="RestoreCurveButton"
+                                Content="Restore BIOS"
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                IsEnabled="False"
+                                AutomationProperties.Name="Restore Default BIOS Fan Curve"
+                                Click="OnRestoreCurveClick" />
+                        </StackPanel>
+                    </StackPanel>
+                </controls:SurfaceCard>
+            </Grid>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

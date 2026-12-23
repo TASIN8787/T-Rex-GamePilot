@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TRex.GamePilot.App.Views.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:TRex.GamePilot.App.Controls">
+
+    <Grid ColumnSpacing="16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="248" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Left 17-Category Settings Rail (Matches Board 08 10.1–10.17) -->
+        <Border
+            Grid.Column="0"
+            Background="{StaticResource SurfaceElevatedBrush}"
+            BorderBrush="{StaticResource BorderMutedBrush}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource RadiusCard}"
+            Padding="10">
+            <StackPanel Spacing="8">
+                <TextBox
+                    x:Name="SettingsSearchBox"
+                    PlaceholderText="Search 17 settings sections..."
+                    TextChanged="OnSearchChanged"
+                    AutomationProperties.Name="Search settings categories" />
+
+                <StackPanel x:Name="CategoryListHost" Spacing="3" />
+            </StackPanel>
+        </Border>
+
+        <!-- Right Settings Content Detail Pane -->
+        <StackPanel Grid.Column="1" Spacing="14">
+            <controls:InfoCalloutBanner
+                x:Name="DatabaseHealthBanner"
+                Tone="Healthy"
+                Title="Local SQLite Storage"
+                Message="Loading local SQLite storage status..." />
+
+            <controls:SurfaceCard x:Name="CategoryDetailCard" IconGlyph="&#xE713;">
+                <StackPanel x:Name="CategoryContentHost" Spacing="12" />
+            </controls:SurfaceCard>
+        </StackPanel>
+    </Grid>
+</UserControl>

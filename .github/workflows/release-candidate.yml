@@ -1,0 +1,72 @@
+name: Release Candidate Package (Manual)
+
+# Manual workflow only — never auto-publishes on push or tag without explicit maintainer dispatch.
+# Zero signing secrets or private keys are stored in this repository.
+on:
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Release version label (e.g. 1.0.0-rc.1 or 1.0.0)'
+        required: true
+        default: '1.0.0-rc.1'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  package-release-candidate:
+    name: Reproducible Release x64 Bundle
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Validate release version input
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        run: |
+          if ($env:RELEASE_VERSION -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9\.-]+)?$') {
+            throw "Invalid semantic version format: '$env:RELEASE_VERSION'."
+          }
+
+      - name: Verify formatting, Release build, and full test suite
+        shell: pwsh
+        run: |
+          dotnet restore T-Rex.GamePilot.sln -r win-x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet format T-Rex.GamePilot.sln --verify-no-changes --no-restore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build T-Rex.GamePilot.sln -c Release -p:Platform=x64 --no-restore -warnaserror
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test tests/TRex.GamePilot.Core.Tests/TRex.GamePilot.Core.Tests.csproj -c Release --no-restore --verbosity normal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build and audit Release x64 package (unsigned unless external Trusted Signing is configured)
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        run: |
+          # Note: To enable Microsoft Trusted Signing / Azure Artifact Signing in a protected
+          # maintainer environment later, pass verified OIDC signing steps before archiving.
+          # Never store certificates, PFX files, or private keys in repository files.
+          & .\scripts\Build-ReleasePackage.ps1 -Version $env:RELEASE_VERSION -SkipTests
+
+      - name: Upload Release Candidate installer, ZIP bundle & SHA256SUMS.txt
+        uses: actions/upload-artifact@v4
+        with:
+          name: trex-gamepilot-${{ inputs.release_version }}-win-x64
+          path: |
+            artifacts/release/*.exe
+            artifacts/release/*.zip
+            artifacts/release/SHA256SUMS.txt
+            artifacts/release/*-binary-audit.txt
+          retention-days: 30
+          if-no-files-found: error

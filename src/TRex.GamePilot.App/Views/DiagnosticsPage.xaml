@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TRex.GamePilot.App.Views.DiagnosticsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:TRex.GamePilot.App.Controls">
+
+    <StackPanel Spacing="14">
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <controls:PageSubNavBar x:Name="SubNavBar" Grid.Column="0" />
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button
+                    x:Name="RunQuickScanButton"
+                    Content="Quick Scan"
+                    Style="{StaticResource PrimaryActionButtonStyle}"
+                    AutomationProperties.Name="Run Quick Local Diagnostic Scan"
+                    Click="OnRunQuickScanClick" />
+                <Button
+                    x:Name="RunFullScanButton"
+                    Content="Full Scan"
+                    Style="{StaticResource SecondaryActionButtonStyle}"
+                    AutomationProperties.Name="Run Full Local Diagnostic Scan"
+                    Click="OnRunFullScanClick" />
+                <Button
+                    x:Name="ViewReportsButton"
+                    Content="Reports"
+                    Style="{StaticResource OutlineActionButtonStyle}"
+                    AutomationProperties.Name="View Saved Local Diagnostic Reports"
+                    Click="OnViewReportsClick" />
+            </StackPanel>
+        </Grid>
+
+        <controls:InfoCalloutBanner x:Name="DiagnosticsBanner" Tone="Info" />
+
+        <!-- 1. DIAGNOSTICS OVERVIEW (Board 07 9.1) -->
+        <StackPanel x:Name="OverviewSection" Spacing="12">
+            <Grid x:Name="HealthCardsGrid" ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+            </Grid>
+
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <controls:SurfaceCard Grid.Column="0" Title="Observations Breakdown" Subtitle="Separates verified observations from possible/suspected issues" IconGlyph="&#xE95E;">
+                    <StackPanel Spacing="8">
+                        <controls:SensorRow x:Name="ConfirmedObsRow" IconGlyph="&#xE73E;" Label="Verified Observations" SourceLabel="Directly measured from local sensors, volumes or logs" />
+                        <controls:SensorRow x:Name="PotentialIssuesRow" IconGlyph="&#xE946;" Label="Possible / Suspected Causes" SourceLabel="Warrants investigation; never diagnoses hardware failure alone" />
+                        <controls:SensorRow x:Name="WarningsRow" IconGlyph="&#xE7BA;" Label="Warnings" SourceLabel="Threshold, driver TDR or log notices" />
+                        <controls:SensorRow x:Name="CriticalRow" IconGlyph="&#xEA39;" Label="Critical Confirmed Issues" SourceLabel="Directly confirmed critical findings (e.g. critically low disk)" />
+                    </StackPanel>
+                </controls:SurfaceCard>
+
+                <controls:SurfaceCard Grid.Column="1" Title="Recent Scan Reports" Subtitle="Stored locally in SQLite with personal paths redacted" IconGlyph="&#xE81C;">
+                    <StackPanel x:Name="RecentReportsHost" Spacing="8" />
+                </controls:SurfaceCard>
+            </Grid>
+        </StackPanel>
+
+        <!-- 2. SCAN PROGRESS MATRIX (Board 07 9.2) -->
+        <StackPanel x:Name="ScanProgressSection" Spacing="14" Visibility="Collapsed">
+            <controls:SurfaceCard Title="System Diagnostic Scan Matrix" Subtitle="Read-only local collectors with live progress, cancellation and partial-result preservation" IconGlyph="&#xE95E;">
+                <StackPanel Spacing="12">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="ScanStageText" Grid.Column="0" Style="{StaticResource CardTitleTextStyle}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="ScanPercentText" Grid.Column="1" Style="{StaticResource MetricValueTextStyle}" FontSize="22" Foreground="{StaticResource AccentSecondaryBrush}" />
+                    </Grid>
+
+                    <ProgressBar x:Name="ScanProgressBar" Minimum="0" Maximum="100" Foreground="{StaticResource AccentPrimaryBrush}" />
+
+                    <Grid x:Name="ScanMatrixGrid" ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                    </Grid>
+
+                    <Border
+                        Background="#FF14171B"
+                        BorderBrush="{StaticResource BorderMutedBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="12">
+                        <StackPanel x:Name="ScanLogHost" Spacing="4" />
+                    </Border>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button
+                            x:Name="CancelScanButton"
+                            Content="Cancel Scan"
+                            Style="{StaticResource OutlineActionButtonStyle}"
+                            IsEnabled="False"
+                            AutomationProperties.Name="Cancel Active Diagnostic Scan"
+                            Click="OnCancelScanClick" />
+                        <Button
+                            x:Name="OpenLatestFromProgressButton"
+                            Content="View Report Details"
+                            Style="{StaticResource SecondaryActionButtonStyle}"
+                            IsEnabled="False"
+                            AutomationProperties.Name="View Completed or Partial Diagnostic Report"
+                            Click="OnViewReportsClick" />
+                    </StackPanel>
+                </StackPanel>
+            </controls:SurfaceCard>
+        </StackPanel>
+
+        <!-- 3. REPORT DETAILS & EVIDENCE-BACKED FINDINGS (Board 07 9.3 & 9.7) -->
+        <StackPanel x:Name="ReportDetailsSection" Spacing="14" Visibility="Collapsed">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="ReportSubtitleText" Style="{StaticResource BodyTextStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <Button
+                        x:Name="ExportReportButton"
+                        Content="Export JSON..."
+                        Style="{StaticResource PrimaryActionButtonStyle}"
+                        IsEnabled="False"
+                        AutomationProperties.Name="Export Selected Redacted Diagnostic Report as JSON"
+                        Click="OnExportReportClick" />
+                    <Button
+                        x:Name="QuickExportReportButton"
+                        Content="Quick Export"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        IsEnabled="False"
+                        AutomationProperties.Name="Quick Export Diagnostic Report to Local Exports Folder"
+                        Click="OnQuickExportReportClick" />
+                    <Button
+                        x:Name="DeleteReportButton"
+                        Content="Delete Report"
+                        Style="{StaticResource OutlineActionButtonStyle}"
+                        IsEnabled="False"
+                        AutomationProperties.Name="Delete Selected Local Diagnostic Report"
+                        Click="OnDeleteReportClick" />
+                </StackPanel>
+            </Grid>
+
+            <controls:InfoCalloutBanner
+                x:Name="ReportDisclaimerBanner"
+                Tone="Neutral"
+                Title="Evidence &amp; Privacy Standard"
+                Message="Findings distinguish verified observations from possible or suspected causes, redact personal file paths, and stay strictly local unless you export them." />
+
+            <StackPanel x:Name="FindingsListHost" Spacing="10" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

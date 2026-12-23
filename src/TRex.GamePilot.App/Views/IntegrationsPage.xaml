@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TRex.GamePilot.App.Views.IntegrationsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:TRex.GamePilot.App.Controls">
+
+    <StackPanel Spacing="14">
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <controls:PageSubNavBar x:Name="SubNavBar" Grid.Column="0" />
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <controls:StatusChip x:Name="IntegrationsChip" />
+                <Button
+                    x:Name="RefreshAllButton"
+                    Content="Refresh Status"
+                    Style="{StaticResource OutlineActionButtonStyle}"
+                    AutomationProperties.Name="Refresh All Optional Integration Statuses"
+                    Click="OnRefreshAllClick" />
+            </StackPanel>
+        </Grid>
+
+        <controls:InfoCalloutBanner
+            x:Name="IntegrationsBanner"
+            Tone="Info" />
+
+        <!-- 1. INTEGRATIONS CATALOGUE (Board 04 6.6) -->
+        <StackPanel x:Name="CatalogueSection" Spacing="12">
+            <Grid x:Name="CatalogueGrid" ColumnSpacing="12" RowSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+            </Grid>
+
+            <controls:InfoCalloutBanner
+                Tone="Neutral"
+                Title="Strict Optional-Companion Guarantee"
+                Message="Optional companion tools (OpenRGB, FanControl, HWiNFO, PresentMon) must be installed separately by you. GamePilot never bundles proprietary redistributables, never reverse-engineers private APIs, and isolates all provider errors from startup." />
+        </StackPanel>
+
+        <!-- 2. INTEGRATION DETAIL & CONNECTION MANAGER (Board 04 6.6 Right Panel) -->
+        <StackPanel x:Name="DetailSection" Spacing="14" Visibility="Collapsed">
+            <controls:SurfaceCard x:Name="DetailCard" IconGlyph="&#xEA86;">
+                <StackPanel Spacing="12">
+                    <TextBlock x:Name="DetailDescriptionText" Style="{StaticResource BodyTextStyle}" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap" />
+
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <controls:SensorRow x:Name="EndpointRow" Grid.Column="0" Label="Detected Interface / Endpoint" IconGlyph="&#xE701;" />
+                        <controls:SensorRow x:Name="LicenseRow" Grid.Column="1" Label="License &amp; Redistribution Policy" IconGlyph="&#xE838;" />
+                    </Grid>
+
+                    <controls:SensorRow x:Name="HealthRow" Label="Live Health &amp; Compatibility" IconGlyph="&#xE95E;" />
+
+                    <Grid x:Name="EndpointConfigGrid" ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox
+                            x:Name="CustomEndpointBox"
+                            Grid.Column="0"
+                            Header="Custom Endpoint or Local Executable Path (Optional)"
+                            PlaceholderText="e.g., 127.0.0.1:6742 or C:\Program Files\FanControl\FanControl.exe"
+                            AutomationProperties.Name="Custom Integration Endpoint or Executable Path" />
+                        <Button
+                            x:Name="SaveEndpointButton"
+                            Grid.Column="1"
+                            Content="Save Path"
+                            Style="{StaticResource SecondaryActionButtonStyle}"
+                            VerticalAlignment="Bottom"
+                            AutomationProperties.Name="Save Custom Integration Endpoint"
+                            Click="OnSaveEndpointClick" />
+                    </Grid>
+
+                    <TextBlock Text="Verified Capabilities &amp; Boundaries" Style="{StaticResource CardTitleTextStyle}" Margin="0,4,0,0" />
+                    <StackPanel x:Name="CapabilitiesPanel" Spacing="6" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
+                        <Button
+                            x:Name="DetailConnectButton"
+                            Content="Connect"
+                            Style="{StaticResource PrimaryActionButtonStyle}"
+                            AutomationProperties.Name="Connect or Disconnect Selected Integration"
+                            Click="OnDetailConnectClick" />
+                        <Button
+                            x:Name="DetailLaunchButton"
+                            Content="Launch Companion"
+                            Style="{StaticResource SecondaryActionButtonStyle}"
+                            Visibility="Collapsed"
+                            AutomationProperties.Name="Launch Installed Companion Application Hand-Off"
+                            Click="OnDetailLaunchClick" />
+                        <Button
+                            x:Name="DetailDocsButton"
+                            Content="Official Docs"
+                            Style="{StaticResource OutlineActionButtonStyle}"
+                            AutomationProperties.Name="Open Official Integration Documentation Website"
+                            Click="OnDetailDocsClick" />
+                        <Button
+                            x:Name="BackCatalogueButton"
+                            Content="Back to Catalogue"
+                            Style="{StaticResource OutlineActionButtonStyle}"
+                            AutomationProperties.Name="Return to Integrations Catalogue"
+                            Click="OnBackToCatalogueClick" />
+                    </StackPanel>
+                </StackPanel>
+            </controls:SurfaceCard>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test-package:
+    name: Build, Test, Audit & Package (Windows x64)
+    runs-on: windows-latest
+
+    steps:
+      # Official GitHub-maintained actions pinned to major v4 provenance.
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore solution (win-x64)
+        run: dotnet restore T-Rex.GamePilot.sln -r win-x64
+
+      - name: Verify code formatting & analyzers
+        run: dotnet format T-Rex.GamePilot.sln --verify-no-changes --no-restore
+
+      - name: Build Debug (x64)
+        run: dotnet build T-Rex.GamePilot.sln -c Debug -p:Platform=x64 --no-restore -warnaserror
+
+      - name: Build Release (x64)
+        run: dotnet build T-Rex.GamePilot.sln -c Release -p:Platform=x64 --no-restore -warnaserror
+
+      - name: Run unit & integration tests (Release)
+        run: dotnet test tests/TRex.GamePilot.Core.Tests/TRex.GamePilot.Core.Tests.csproj -c Release --no-restore --verbosity normal --logger trx
+
+      - name: Audit NuGet packages for known vulnerabilities
+        shell: pwsh
+        run: |
+          $output = dotnet list T-Rex.GamePilot.sln package --vulnerable --include-transitive 2>&1 | Out-String
+          Write-Host $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($output -match '>\s+\S+\s+\S+\s+(Low|Moderate|High|Critical)\s+http') {
+            Write-Error "Vulnerable NuGet package detected. Resolve before merging."
+            exit 1
+          }
+
+      - name: Build & audit Release x64 package (unsigned CI artifact)
+        shell: pwsh
+        run: |
+          & .\scripts\Build-ReleasePackage.ps1 -SkipTests
+
+      - name: Upload Release x64 installer, ZIP artifact, and SHA-256 checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: trex-gamepilot-win-x64-ci
+          path: |
+            artifacts/release/*.exe
+            artifacts/release/*.zip
+            artifacts/release/SHA256SUMS.txt
+            artifacts/release/*-binary-audit.txt
+          retention-days: 14
+          if-no-files-found: error

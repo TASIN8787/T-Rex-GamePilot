@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TRex.GamePilot.App.Views.HardwarePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:TRex.GamePilot.App.Controls">
+
+    <StackPanel Spacing="12">
+        <!-- Row 1: Sub-Navigation (7 Board 03 Pages) -->
+        <controls:PageSubNavBar x:Name="SubNavBar" />
+
+        <!-- Row 2: Live Provider Controls, Sampling Cadence & Refresh Toolbar -->
+        <Border
+            Background="{StaticResource SurfaceCardBrush}"
+            BorderBrush="{StaticResource BorderSubtleBrush}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource RadiusMedium}"
+            Padding="12,8">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <controls:StatusChip x:Name="ProviderChip" />
+                    <TextBlock
+                        x:Name="LastRefreshText"
+                        Style="{StaticResource CaptionTextStyle}"
+                        Foreground="{StaticResource TextSecondaryBrush}"
+                        VerticalAlignment="Center"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <ComboBox
+                        x:Name="SamplingPresetCombo"
+                        Width="178"
+                        SelectionChanged="OnSamplingPresetChanged"
+                        AutomationProperties.Name="Hardware sampling preset"
+                        ToolTipService.ToolTip="Configure coordinated hardware polling interval (persisted in SQLite)">
+                        <ComboBoxItem Content="Low Resource (2.0s)" />
+                        <ComboBoxItem Content="Balanced (1.0s)" />
+                        <ComboBoxItem Content="Detailed (0.5s)" />
+                    </ComboBox>
+                    <Button
+                        x:Name="RefreshSensorsButton"
+                        Content="Refresh Sensors"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
+                        Click="OnRefreshSensorsClick"
+                        AutomationProperties.Name="Refresh hardware sensors now"
+                        ToolTipService.ToolTip="Poll supported read-only hardware sensors immediately" />
+                    <Button
+                        x:Name="RescanDevicesButton"
+                        Content="Re-scan Devices"
+                        Style="{StaticResource OutlineActionButtonStyle}"
+                        Click="OnRescanDevicesClick"
+                        AutomationProperties.Name="Re-scan hardware devices"
+                        ToolTipService.ToolTip="Re-enumerate hardware devices and sensors" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <controls:InfoCalloutBanner
+            x:Name="ProviderBanner"
+            Tone="Info" />
+
+        <!-- 1. HARDWARE OVERVIEW (7 Inventory Cards) -->
+        <StackPanel x:Name="OverviewSection" Spacing="12">
+            <TextBox
+                x:Name="InventoryFilterBox"
+                PlaceholderText="Filter hardware components (CPU, GPU, Memory, Storage, Motherboard, Cooling, Network)..."
+                TextChanged="OnInventoryFilterChanged"
+                AutomationProperties.Name="Filter hardware components" />
+            <Grid x:Name="InventoryGrid" ColumnSpacing="12" RowSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+            </Grid>
+        </StackPanel>
+
+        <!-- 2. CPU DETAILS -->
+        <StackPanel x:Name="CpuSection" Spacing="12" Visibility="Collapsed">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="CpuHeaderText" Grid.Column="0" Style="{StaticResource SectionTitleTextStyle}" VerticalAlignment="Center" />
+                <TextBlock
+                    x:Name="CpuSpecStripText"
+                    Grid.Column="1"
+                    Style="{StaticResource CaptionTextStyle}"
+                    Foreground="{StaticResource TextSecondaryBrush}"
+                    VerticalAlignment="Center" />
+            </Grid>
+            <Grid x:Name="CpuKpiGrid" ColumnSpacing="12" RowSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+            </Grid>
+
+            <controls:SurfaceCard Title="Core Utilization" Subtitle="Per-core and logical thread load readings exposed by provider" IconGlyph="&#xE950;">
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                    <Grid x:Name="CpuCoresContainer" />
+                </ScrollViewer>
+            </controls:SurfaceCard>
+
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <controls:TelemetryChartFrame x:Name="CpuLoadChart" Grid.Column="0" />
+                <controls:TelemetryChartFrame x:Name="CpuTempChart" Grid.Column="1" />
+            </Grid>
+
+            <controls:SurfaceCard Title="CPU Sensor Telemetry" Subtitle="Device identity, units, source provider and live sensor state" IconGlyph="&#xE9CA;">
+                <StackPanel x:Name="CpuSensorsPanel" Spacing="8" />
+            </controls:SurfaceCard>
+        </StackPanel>
+
+        <!-- 3. GPU DETAILS -->
+        <StackPanel x:Name="GpuSection" Spacing="12" Visibility="Collapsed">
+            <TextBlock x:Name="GpuHeaderText" Style="{StaticResource SectionTitleTextStyle}" />
+            <Grid x:Name="GpuKpiGrid" ColumnSpacing="12" RowSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+            </Grid>
+
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <controls:TelemetryChartFrame x:Name="GpuLoadChart" Grid.Column="0" />
+                <controls:TelemetryChartFrame x:Name="GpuTempChart" Grid.Column="1" />
+            </Grid>
+
+            <controls:SurfaceCard Title="GPU Sensor Readings" Subtitle="Only readings reported by the active graphics provider" IconGlyph="&#xE7F4;">
+                <StackPanel x:Name="GpuSensorsPanel" Spacing="8" />
+            </controls:SurfaceCard>
+        </StackPanel>
+
+        <!-- 4. MEMORY DETAILS -->
+        <StackPanel x:Name="MemorySection" Spacing="12" Visibility="Collapsed">
+            <TextBlock x:Name="MemoryHeaderText" Style="{StaticResource SectionTitleTextStyle}" />
+            <controls:SurfaceCard Title="Memory (RAM) Telemetry" Subtitle="Physical and virtual capacity, usage and memory load" IconGlyph="&#xE964;">
+                <StackPanel x:Name="MemorySensorsPanel" Spacing="8" />
+            </controls:SurfaceCard>
+        </StackPanel>
+
+        <!-- 5. STORAGE DETAILS -->
+        <StackPanel x:Name="StorageSection" Spacing="12" Visibility="Collapsed">
+            <TextBlock x:Name="StorageHeaderText" Style="{StaticResource SectionTitleTextStyle}" />
+            <controls:SurfaceCard Title="Storage Drives &amp; S.M.A.R.T. Health" Subtitle="Standard-user OS volume capacity paired with read-only S.M.A.R.T. sensors when accessible" IconGlyph="&#xEDA2;">
+                <StackPanel x:Name="StorageDrivesPanel" Spacing="8" />
+            </controls:SurfaceCard>
+        </StackPanel>
+
+        <!-- 6. MOTHERBOARD DETAILS -->
+        <StackPanel x:Name="MotherboardSection" Spacing="12" Visibility="Collapsed">
+            <TextBlock x:Name="MotherboardHeaderText" Style="{StaticResource SectionTitleTextStyle}" />
+            <controls:SurfaceCard Title="Motherboard, Chipset &amp; Voltages" Subtitle="Board identity and supported SuperIO / voltage / thermal sensors" IconGlyph="&#xE964;">
+                <StackPanel x:Name="MotherboardSensorsPanel" Spacing="8" />
+            </controls:SurfaceCard>
+        </StackPanel>
+
+        <!-- 7. SENSOR COMPATIBILITY CENTRE -->
+        <StackPanel x:Name="CompatibilitySection" Spacing="12" Visibility="Collapsed">
+            <!-- 4 Category Summary Tiles: Available, Unavailable, Unsupported, Provider Errors / Stale -->
+            <Grid x:Name="CompatibilitySummaryGrid" ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+            </Grid>
+
+            <!-- Filter Bar: Category Filter + Text Search -->
+            <Grid ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button x:Name="CompatAllBtn" Content="All" Style="{StaticResource PrimaryActionButtonStyle}" Click="OnCompatFilterClick" Tag="all" />
+                    <Button x:Name="CompatAvailableBtn" Content="Available" Style="{StaticResource SecondaryActionButtonStyle}" Click="OnCompatFilterClick" Tag="available" />
+                    <Button x:Name="CompatUnavailableBtn" Content="Unavailable" Style="{StaticResource SecondaryActionButtonStyle}" Click="OnCompatFilterClick" Tag="unavailable" />
+                    <Button x:Name="CompatUnsupportedBtn" Content="Unsupported" Style="{StaticResource SecondaryActionButtonStyle}" Click="OnCompatFilterClick" Tag="unsupported" />
+                    <Button x:Name="CompatErrorsBtn" Content="Errors / Stale" Style="{StaticResource SecondaryActionButtonStyle}" Click="OnCompatFilterClick" Tag="errors" />
+                </StackPanel>
+
+                <TextBox
+                    x:Name="CompatibilitySearchBox"
+                    Grid.Column="1"
+                    PlaceholderText="Search sensors by device, name, type or provider..."
+                    TextChanged="OnCompatibilitySearchChanged"
+                    AutomationProperties.Name="Search sensor compatibility inventory" />
+            </Grid>
+
+            <controls:SurfaceCard
+                x:Name="CompatibilityCard"
+                Title="Sensor Compatibility &amp; Provider Inventory"
+                Subtitle="Transparent separation of available, unavailable, unsupported and provider-error states"
+                IconGlyph="&#xE95E;">
+                <StackPanel x:Name="CompatibilityPanel" Spacing="8" />
+            </controls:SurfaceCard>
+
+            <controls:InfoCalloutBanner
+                Tone="Neutral"
+                Title="Why Some Sensors May Be Unavailable"
+                Message="Laptops, integrated GPUs and locked motherboard embedded controllers may not expose CPU MSR temperatures, fan RPM, S.M.A.R.T. IOCTLs or VRM voltages without kernel drivers or administrator elevation. T-Rex GamePilot runs as a standard user and never fabricates missing readings." />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

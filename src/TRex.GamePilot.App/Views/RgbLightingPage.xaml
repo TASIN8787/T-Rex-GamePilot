@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TRex.GamePilot.App.Views.RgbLightingPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:TRex.GamePilot.App.Controls">
+
+    <StackPanel Spacing="14">
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <controls:PageSubNavBar x:Name="SubNavBar" Grid.Column="0" />
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <controls:StatusChip x:Name="RgbStatusChip" />
+                <Button
+                    x:Name="ConnectOpenRgbButton"
+                    Content="Connect OpenRGB"
+                    Style="{StaticResource PrimaryActionButtonStyle}"
+                    AutomationProperties.Name="Connect or Disconnect OpenRGB SDK Server"
+                    Click="OnConnectOpenRgbClick" />
+                <Button
+                    x:Name="RefreshRgbButton"
+                    Content="Refresh"
+                    Style="{StaticResource OutlineActionButtonStyle}"
+                    AutomationProperties.Name="Refresh OpenRGB Devices and Vendor Conflicts"
+                    Click="OnRefreshRgbClick" />
+            </StackPanel>
+        </Grid>
+
+        <controls:InfoCalloutBanner x:Name="RgbStatusBanner" Tone="Info" />
+
+        <controls:InfoCalloutBanner
+            x:Name="ActiveConflictBanner"
+            Tone="Warning"
+            Visibility="Collapsed" />
+
+        <!-- 1. RGB OVERVIEW & DEVICE GROUPS (Board 04 6.1 & 6.3) -->
+        <StackPanel x:Name="OverviewSection" Spacing="14">
+            <controls:SurfaceCard Title="Master Lighting Controls" Subtitle="Capability-gated on confirmed OpenRGB SDK connection (localhost:6742)" IconGlyph="&#xE781;">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <ToggleSwitch
+                        x:Name="MasterToggle"
+                        Grid.Column="0"
+                        Header="Master Lighting"
+                        IsEnabled="False"
+                        AutomationProperties.Name="Toggle Master RGB Lighting Output"
+                        Toggled="OnMasterToggled" />
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                        <TextBlock x:Name="MasterBrightnessLabel" Style="{StaticResource BodyTextStyle}" Text="Master Brightness: Unavailable" />
+                        <Slider
+                            x:Name="MasterBrightnessSlider"
+                            Minimum="0"
+                            Maximum="100"
+                            Value="80"
+                            IsEnabled="False"
+                            AutomationProperties.Name="Master RGB Brightness Percent"
+                            ValueChanged="OnMasterBrightnessChanged" />
+                    </StackPanel>
+
+                    <Button
+                        x:Name="SyncAllButton"
+                        Grid.Column="2"
+                        Content="Sync Compatible"
+                        Style="{StaticResource PrimaryActionButtonStyle}"
+                        VerticalAlignment="Center"
+                        IsEnabled="False"
+                        AutomationProperties.Name="Sync Selected Color to All Compatible OpenRGB Devices"
+                        Click="OnApplyAllClick" />
+                </Grid>
+            </controls:SurfaceCard>
+
+            <controls:PageSubNavBar x:Name="GroupFilterBar" />
+
+            <StackPanel x:Name="DevicesListHost" Spacing="8" />
+        </StackPanel>
+
+        <!-- 2. LIGHTING CONTROLLER & EFFECTS EDITOR (Board 04 6.2) -->
+        <StackPanel x:Name="ControllerSection" Spacing="14" Visibility="Collapsed">
+            <Grid ColumnSpacing="14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="1.2*" />
+                </Grid.ColumnDefinitions>
+
+                <controls:SurfaceCard Grid.Column="0" Title="Visual Color Preview" Subtitle="Select color locally; hardware packets send only on explicit Apply when OpenRGB is connected" IconGlyph="&#xE790;">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="64" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border
+                                x:Name="ColorPreviewSwatch"
+                                Grid.Column="0"
+                                Width="64"
+                                Height="64"
+                                CornerRadius="10"
+                                Background="{StaticResource AccentPrimaryBrush}"
+                                BorderBrush="{StaticResource BorderSubtleBrush}"
+                                BorderThickness="1" />
+
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                                <TextBlock Text="Selected Color Hex" Style="{StaticResource CaptionTextStyle}" />
+                                <TextBlock x:Name="SelectedHexText" Text="#4169F5" Style="{StaticResource SectionTitleTextStyle}" Typography.NumeralAlignment="Tabular" />
+                                <TextBlock x:Name="ControllerStateHint" Text="Local preview — connect OpenRGB to apply." Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Slider x:Name="RedSlider" Header="Red (R)" Minimum="0" Maximum="255" Value="65" AutomationProperties.Name="Red Channel Value" ValueChanged="OnRgbSliderChanged" />
+                        <Slider x:Name="GreenSlider" Header="Green (G)" Minimum="0" Maximum="255" Value="105" AutomationProperties.Name="Green Channel Value" ValueChanged="OnRgbSliderChanged" />
+                        <Slider x:Name="BlueSlider" Header="Blue (B)" Minimum="0" Maximum="255" Value="245" AutomationProperties.Name="Blue Channel Value" ValueChanged="OnRgbSliderChanged" />
+
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="Electric Blue" Style="{StaticResource SecondaryActionButtonStyle}" AutomationProperties.Name="Select Electric Blue Color Preset" Click="OnPresetBlueClick" />
+                            <Button Content="Brand Lime" Style="{StaticResource SecondaryActionButtonStyle}" AutomationProperties.Name="Select Brand Lime Color Preset" Click="OnPresetLimeClick" />
+                            <Button Content="Warm Amber" Style="{StaticResource SecondaryActionButtonStyle}" AutomationProperties.Name="Select Warm Amber Color Preset" Click="OnPresetAmberClick" />
+                        </StackPanel>
+                    </StackPanel>
+                </controls:SurfaceCard>
+
+                <controls:SurfaceCard Grid.Column="1" Title="Effect Presets &amp; Apply" Subtitle="Capabilities exposed per device once OpenRGB confirms support" IconGlyph="&#xE781;">
+                    <StackPanel Spacing="12">
+                        <Grid x:Name="EffectPresetsGrid" ColumnSpacing="8" RowSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                        </Grid>
+
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button
+                                x:Name="ApplyGroupButton"
+                                Content="Apply to Group"
+                                Style="{StaticResource SecondaryActionButtonStyle}"
+                                IsEnabled="False"
+                                AutomationProperties.Name="Apply Color and Effect to Selected RGB Device Group"
+                                Click="OnApplyGroupClick" />
+                            <Button
+                                x:Name="ApplyAllButton"
+                                Content="Apply to All Compatible"
+                                Style="{StaticResource PrimaryActionButtonStyle}"
+                                IsEnabled="False"
+                                AutomationProperties.Name="Apply Color and Effect to All Compatible RGB Devices"
+                                Click="OnApplyAllClick" />
+                            <Button
+                                x:Name="RestoreRgbButton"
+                                Content="Restore Previous"
+                                Style="{StaticResource OutlineActionButtonStyle}"
+                                IsEnabled="False"
+                                AutomationProperties.Name="Restore Previous Cached OpenRGB Lighting State"
+                                Click="OnRestorePreviousClick" />
+                        </StackPanel>
+                    </StackPanel>
+                </controls:SurfaceCard>
+            </Grid>
+        </StackPanel>
+
+        <!-- 3. PROFILES & COMPATIBILITY STATES (Board 04 6.4 & 6.5) -->
+        <StackPanel x:Name="CompatibilitySection" Spacing="14" Visibility="Collapsed">
+            <controls:SurfaceCard Title="Conflicting Vendor RGB Software Scan" Subtitle="Read-only process detection for suites that can compete with OpenRGB SDK access" IconGlyph="&#xE7BA;">
+                <StackPanel x:Name="ConflictsHost" Spacing="8" />
+            </controls:SurfaceCard>
+
+            <controls:SurfaceCard Title="Device Compatibility &amp; Isolation States" Subtitle="Synced, Unsupported, Disconnected, Conflict and Integration Unavailable states" IconGlyph="&#xE95E;">
+                <StackPanel Spacing="8">
+                    <controls:SensorRow IconGlyph="&#xE73E;" Label="Synced State" SourceLabel="Confirmed device &amp; OpenRGB capability match" ValueDisplay="Supported" />
+                    <controls:SensorRow IconGlyph="&#xE7BA;" Label="Unsupported Hardware" SourceLabel="Proprietary headers or undocumented protocols stay read-only/disabled" ValueDisplay="Gated" />
+                    <controls:SensorRow IconGlyph="&#xEA39;" Label="Integration Unavailable" SourceLabel="OpenRGB server not running — app starts and operates normally" ValueDisplay="Isolated" />
+                </StackPanel>
+            </controls:SurfaceCard>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

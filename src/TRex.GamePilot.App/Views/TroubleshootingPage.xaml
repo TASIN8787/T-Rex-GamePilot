@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="TRex.GamePilot.App.Views.TroubleshootingPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:TRex.GamePilot.App.Controls">
+
+    <StackPanel Spacing="14">
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <controls:PageSubNavBar x:Name="SubNavBar" Grid.Column="0" />
+            <controls:StatusChip x:Name="TroubleshootChip" Grid.Column="1" />
+        </Grid>
+
+        <!-- 1. TROUBLESHOOTING ISSUE LIBRARY (Board 07 9.4 — 13 Playbooks) -->
+        <StackPanel x:Name="LibrarySection" Spacing="12">
+            <Border
+                Background="{StaticResource HeroBannerBackgroundBrush}"
+                BorderBrush="{StaticResource BorderSubtleBrush}"
+                BorderThickness="1"
+                CornerRadius="{StaticResource RadiusCard}"
+                Padding="16,14">
+                <Grid ColumnSpacing="14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Spacing="3">
+                        <TextBlock Text="Launch Guided Troubleshooting Wizard" Style="{StaticResource SectionTitleTextStyle}" />
+                        <TextBlock Text="Run a structured 5-step non-destructive investigation backed by real local sensors, volumes, sessions, and permitted logs." Style="{StaticResource BodyTextStyle}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button
+                        x:Name="StartWizardButton"
+                        Grid.Column="1"
+                        Content="Start Wizard"
+                        Style="{StaticResource PrimaryActionButtonStyle}"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="Start Guided Troubleshooting Wizard"
+                        Click="OnStartWizardClick" />
+                </Grid>
+            </Border>
+
+            <TextBox
+                x:Name="CategorySearchBox"
+                PlaceholderText="Search 13 troubleshooting playbooks, symptoms, or error topics..."
+                TextChanged="OnSearchChanged"
+                AutomationProperties.Name="Search troubleshooting guides" />
+
+            <Grid x:Name="CategoriesGrid" ColumnSpacing="12" RowSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+            </Grid>
+
+            <controls:InfoCalloutBanner
+                Tone="Neutral"
+                Title="Non-Destructive Policy"
+                Message="T-Rex GamePilot never modifies the Windows kernel, writes undocumented registry optimisation tweaks, overclocks hardware, or disables security software." />
+        </StackPanel>
+
+        <!-- 2. GUIDED TROUBLESHOOTING WIZARD (Board 07 9.5 — Interactive 5-Step Flow) -->
+        <StackPanel x:Name="WizardSection" Spacing="14" Visibility="Collapsed">
+            <controls:SurfaceCard x:Name="WizardHeaderCard" IconGlyph="&#xE90F;">
+                <StackPanel Spacing="12">
+                    <Grid x:Name="StepperHost" ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                    </Grid>
+
+                    <TextBlock x:Name="WizardInstructionText" Style="{StaticResource BodyTextStyle}" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap" />
+
+                    <!-- Optional Focused Questions (Step 1) -->
+                    <StackPanel x:Name="WizardQuestionsPanel" Spacing="8" Visibility="Collapsed" />
+
+                    <controls:SurfaceCard Title="Verified Local Observations" Subtitle="Direct measurements collected locally without altering your PC" IconGlyph="&#xE95E;">
+                        <StackPanel x:Name="WizardEvidencePanel" Spacing="6" />
+                    </controls:SurfaceCard>
+
+                    <controls:SurfaceCard Title="Possible / Suspected Causes" Subtitle="Never concludes hardware failure from temperature or load alone" IconGlyph="&#xE946;">
+                        <StackPanel x:Name="WizardCausesPanel" Spacing="6" />
+                    </controls:SurfaceCard>
+
+                    <controls:SurfaceCard Title="Safe Next Investigation Steps" Subtitle="Non-destructive checklist and optional reversible actions" IconGlyph="&#xE73E;">
+                        <StackPanel x:Name="WizardRecommendationsPanel" Spacing="6" />
+                    </controls:SurfaceCard>
+
+                    <controls:InfoCalloutBanner
+                        x:Name="WizardSafetyBanner"
+                        Tone="Warning"
+                        Title="Safety Guardrail"
+                        Message="Troubleshooting wizard does NOT overclock, modify voltages, edit the registry, disable Defender, or apply unapproved repairs." />
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button
+                            x:Name="WizardNextButton"
+                            Content="Continue"
+                            Style="{StaticResource PrimaryActionButtonStyle}"
+                            AutomationProperties.Name="Continue to Next Troubleshooting Step"
+                            Click="OnWizardNextClick" />
+                        <Button
+                            x:Name="WizardBackButton"
+                            Content="Back"
+                            Style="{StaticResource SecondaryActionButtonStyle}"
+                            AutomationProperties.Name="Go Back to Previous Troubleshooting Step"
+                            Click="OnWizardBackClick" />
+                        <Button
+                            x:Name="WizardCancelButton"
+                            Content="Cancel / Exit Wizard"
+                            Style="{StaticResource OutlineActionButtonStyle}"
+                            AutomationProperties.Name="Cancel and Exit Troubleshooting Wizard"
+                            Click="OnExitWizardClick" />
+                    </StackPanel>
+                </StackPanel>
+            </controls:SurfaceCard>
+        </StackPanel>
+
+        <!-- 3. COMPLETION REPORT (Board 07 9.7) -->
+        <StackPanel x:Name="ReportSection" Spacing="14" Visibility="Collapsed">
+            <controls:SurfaceCard Title="Guided Troubleshooting Completion Summary" Subtitle="Redacted local-only summary backed by collected evidence (never uploaded)" IconGlyph="&#xE73E;">
+                <StackPanel Spacing="10">
+                    <controls:SensorRow x:Name="ReportTopicRow" IconGlyph="&#xE90F;" Label="Selected Symptom Topic" />
+                    <controls:SensorRow x:Name="ReportFindingsRow" IconGlyph="&#xE95E;" Label="Matched Diagnostic Findings" SourceLabel="Traceable to deterministic rules" />
+                    <controls:SensorRow IconGlyph="&#xE838;" Label="Automatic System Modifications" SourceLabel="Non-destructive guided workflow" ValueDisplay="0 changes" />
+                    <controls:SensorRow IconGlyph="&#xEDA2;" Label="Privacy &amp; Storage" SourceLabel="Personal file paths redacted; never uploaded" ValueDisplay="Local only" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                        <Button
+                            x:Name="ExportSummaryPickerBtn"
+                            Content="Export Summary JSON..."
+                            Style="{StaticResource PrimaryActionButtonStyle}"
+                            IsEnabled="False"
+                            AutomationProperties.Name="Export Troubleshooting Summary JSON"
+                            Click="OnExportSummaryPickerClick" />
+                        <Button
+                            x:Name="QuickExportSummaryBtn"
+                            Content="Quick Export (App Folder)"
+                            Style="{StaticResource SecondaryActionButtonStyle}"
+                            IsEnabled="False"
+                            AutomationProperties.Name="Quick Export Troubleshooting Summary to App Folder"
+                            Click="OnQuickExportSummaryClick" />
+                        <Button
+                            x:Name="ReturnLibraryBtn"
+                            Content="Return to Library"
+                            Style="{StaticResource OutlineActionButtonStyle}"
+                            AutomationProperties.Name="Return to Troubleshooting Library"
+                            Click="OnExitWizardClick" />
+                    </StackPanel>
+                </StackPanel>
+            </controls:SurfaceCard>
+        </StackPanel>
+    </StackPanel>
+</UserControl>
